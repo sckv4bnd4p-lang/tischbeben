@@ -36,7 +36,10 @@ canvas,img.art{width:100%;aspect-ratio:1;background:#fff;border-radius:18px;touc
 <script>
 "use strict";
 /* Nachrichten laufen verschlüsselt über einen öffentlichen MQTT-Server */
-const BROKER='wss://broker.emqx.io:8084/mqtt';
+const BROKERS=['wss://mqtt.eclipseprojects.io:443/mqtt','wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+/* Handys nehmen den Server aus dem QR-Code, das Tablet probiert der Reihe nach */
+let BI=(()=>{const b=new URLSearchParams(location.search).get('b');return b!==null&&BROKERS[+b]?+b:null})();
+const FIXED=BI!==null;if(!FIXED)BI=0;
 const rnd=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>b.toString(16).padStart(2,'0')).join('');
 const KEY=(()=>{let k=new URLSearchParams(location.search).get('k');try{k=k||sessionStorage.getItem('key')}catch(e){}k=k&&/^[0-9a-f]{32}$/.test(k)?k:rnd(16);try{sessionStorage.setItem('key',k)}catch(e){}return k})();
 const aes=crypto.subtle.importKey('raw',Uint8Array.from(KEY.match(/../g),h=>parseInt(h,16)),'AES-GCM',false,['encrypt','decrypt']);
@@ -44,11 +47,17 @@ async function seal(o){const iv=crypto.getRandomValues(new Uint8Array(12)),c=new
 async function unseal(t){const u=Uint8Array.from(atob(t),c=>c.charCodeAt(0));return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12)},await aes,u.slice(12))))}
 class Peer{
  constructor(id){this.id=id||'h'+rnd(8);this.h={};this.conns={};this.seen=new Set();this.out=Promise.resolve();this.inq=Promise.resolve();this.up=false;
-  this.cl=mqtt.connect(BROKER,{clientId:'tb'+rnd(8),reconnectPeriod:1500,connectTimeout:8000});
-  this.cl.on('connect',()=>this.cl.subscribe('tb26/'+KEY.slice(0,8)+'/'+this.id,{qos:1},err=>{if(err)return;
-   if(!this.up){this.up=true;clearTimeout(this.tm);this.h.open&&this.h.open()}else this.wake()}));
-  this.cl.on('message',(t,msg)=>{this.inq=this.inq.then(async()=>this.take(await unseal(msg.toString()))).catch(()=>{})});
-  this.tm=setTimeout(()=>{if(!this.up&&this.h.error)this.h.error({type:'server'})},12000);
+  let tries=0;
+  const start=()=>{
+   const cl=this.cl=mqtt.connect(BROKERS[BI],{clientId:'tb'+rnd(8),reconnectPeriod:1500,connectTimeout:7000});
+   cl.on('connect',()=>cl.subscribe('tb26/'+KEY.slice(0,8)+'/'+this.id,{qos:1},err=>{if(err||cl!==this.cl)return;
+    if(!this.up){this.up=true;clearTimeout(this.tm);this.h.open&&this.h.open()}else this.wake()}));
+   cl.on('message',(t,msg)=>{this.inq=this.inq.then(async()=>this.take(await unseal(msg.toString()))).catch(()=>{})});
+   cl.on('error',()=>{});
+   this.tm=setTimeout(()=>{if(this.up||this.destroyed)return;
+    if(!FIXED&&++tries<BROKERS.length){cl.end(true);BI=(BI+1)%BROKERS.length;start()}else this.h.error&&this.h.error({type:'server'})},8000);
+  };
+  start();
   this.vis=()=>{if(!document.hidden&&this.up)this.wake()};document.addEventListener('visibilitychange',this.vis);
  }
  wake(){for(const c of Object.values(this.conns))if(c.mine&&c.open&&c.h.open)c.h.open()}
@@ -324,7 +333,7 @@ function host(){
   show(el('h2','Was spielen wir?'),msg?el('p',msg):null,btn('Ganzer Abend: alle Spiele',evening,'go'),card(...GAMES.map(([n,f])=>btn(n,()=>run(f)))),scores(),btn(explain?'Erklärungen: an':'Erklärungen: aus',()=>{explain=!explain;menu()}),el('p','Raum '+room,'mut'),btn('Beitritts-Code zeigen',()=>{started=false;lobby()}));
  }
  function lobby(){
-  const url=location.origin+location.pathname+'?r='+room+'&k='+KEY;
+  const url=location.origin+location.pathname+'?r='+room+'&k='+KEY+'&b='+BI;
   const q=qrcode(0,'M');q.addData(url);q.make();
   const box=el('div',null,'qr');box.innerHTML=q.createSvgTag({cellSize:6,margin:0,scalable:true});
   const mode=el('div',null,'row');
