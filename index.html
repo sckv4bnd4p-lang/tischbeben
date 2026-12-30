@@ -135,6 +135,11 @@ function player(room){
    c.onpointerdown=e=>{down=true;g.beginPath();g.moveTo(...pos(e));c.setPointerCapture(e.pointerId)};
    c.onpointermove=e=>{if(down){g.lineTo(...pos(e));g.stroke()}};c.onpointerup=()=>down=false;
    show(...head,c,btn('Neu anfangen',clear),btn('Abschicken',()=>send(c.toDataURL('image/jpeg',.7)),'go'));
+  }else if(m.kind==='react'){
+   let t0=0;const b=el('button','Warte …','tap');
+   setTimeout(()=>{if(m.id===current&&!sent){t0=performance.now();b.textContent='JETZT!';b.style.background='#2fbf71';b.style.color='#06210f'}},m.delay);
+   b.onpointerdown=()=>send(t0?Math.round(performance.now()-t0):9999);
+   show(...head,b);
   }else if(m.kind==='race'){
    let n=0,last=0;const b=el('button','Tippen oder schütteln!','go tap');
    const hit=()=>{if(sent)return;n++;b.textContent=n+' / '+m.goal;if(n>=m.goal)send(true)};
@@ -147,35 +152,155 @@ function player(room){
 }
 
 /* ---------- Tablet ---------- */
-const LIES=[
-['Was ist das Nationaltier von Schottland?','Das Einhorn'],
-['Welche Form hat der Kot eines Wombats?','Würfel'],
-['Wie nennt man auf Englisch den Punkt über dem i?','Tittle'],
-['In der Schweiz darf man dieses Haustier nicht allein halten:','Das Meerschweinchen'],
-['Als was wurde Ketchup in den USA der 1830er auch verkauft?','Als Medizin'],
-['Was tun Seeotter manchmal beim Schlafen, um zusammenzubleiben?','Sie halten Händchen'],
-['Worin wurde ein Teil der Asche des Erfinders der Pringles-Dose beigesetzt?','In einer Pringles-Dose'],
-['Welche Farbe hat die Haut eines Eisbären?','Schwarz']];
-const EST=[
-['Wie viele Tasten hat ein normales Klavier?',88],
-['Wie hoch ist die Zugspitze in Metern?',2962],
-['Wie viele Knochen hat ein erwachsener Mensch?',206],
-['Wie alt wurde Mozart?',35],
-['Wie weit ist der Mond im Mittel entfernt (km)?',384400],
-['Wie lang ist ein Marathon in Metern?',42195],
-['Wie viele Quadrate aller Größen stecken in einem Schachbrett?',204],
-['Wie viele Staaten hat die EU?',27]];
-const WHO=['bei einer Zombie-Apokalypse als Erstes draufgehen?','aus Versehen eine Sekte gründen?','beim eigenen Geburtstag einschlafen?','dem Ex um 3 Uhr nachts schreiben?','einen Lottogewinn in einem Jahr verprassen?','beim Karaoke das Mikro nicht mehr hergeben?','einen Streit mit einem Saugroboter anfangen?','heimlich bei Kinderfilmen weinen?','um Mitternacht noch Nudeln kochen?'];
-const SPY=[
-['Was isst du am liebsten um 3 Uhr nachts?','Was würdest du nie freiwillig essen?'],
-['Nenne ein gutes Geschenk zur Hochzeit.','Nenne ein schlechtes Geschenk zur Hochzeit.'],
-['Wohin würdest du morgen in den Urlaub fliegen?','Wo möchtest du niemals stranden?'],
-['Wie viele Stunden Schlaf brauchst du?','Wie viele Stunden am Tag bist du am Handy?'],
-['Welches Tier wärst du gern?','Welches Tier macht dir Angst?'],
-['Was machst du als Erstes im neuen Jahr?','Was schiebst du seit Monaten auf?']];
-const PAINT=['Silvester in der Ferienwohnung','Ein Pinguin beim Vorstellungsgespräch','Der Kater am Neujahrsmorgen','Ein Raclette, das außer Kontrolle gerät','Dein Vorsatz für nächstes Jahr','Eine Kuh auf Skiern'];
-const TRUTH=['Was war deine peinlichste Ausrede, um abzusagen?','Welche Angewohnheit von dir sollte niemand sehen?','Bei welcher Sache tust du nur so, als hättest du Ahnung?','Welches Geschenk hast du heimlich weiterverschenkt?','Was war dein schlimmster Modefehler?'];
-const DARE=['Verkaufe der Runde 30 Sekunden lang einen Löffel wie im Teleshopping.','Sprich bis zur nächsten Runde wie ein Nachrichtensprecher.','Halte eine Neujahrsrede als Bundeskanzler der Snacks.','Mach dein bestes Tiergeräusch, die Runde muss raten.','Tanze 20 Sekunden zu einem Lied, das nur du im Kopf hörst.','Mach jeder Person ein völlig übertriebenes Kompliment.'];
+const L=t=>t.trim().split('\n').map(r=>r.split('|'));
+/* Frage | Wahrheit | drei Lügen vom Haus */
+const LIES=L(`
+Was ist das Nationaltier von Schottland?|Das Einhorn|Der Dudelsack-Dachs|Das Hochlandrind|Der Steinadler
+Welche Form hat der Kot eines Wombats?|Würfel|Spirale|Perfekte Kugel|Dreieck
+Wie heißt auf Englisch der Punkt über dem i?|Tittle|Dottle|Pinpoint|Nubbin
+Welches Haustier darf man in der Schweiz nicht allein halten?|Das Meerschweinchen|Die Schildkröte|Den Goldhamster|Die Katze
+Als was wurde Ketchup in den USA der 1830er auch verkauft?|Als Medizin|Als Haarfärbemittel|Als Schuhpflege|Als Dünger
+Was tun Seeotter manchmal beim Schlafen?|Händchen halten|Rückwärts schwimmen|Blasen pusten|Ein Auge offen halten
+Worin wurde ein Teil der Asche des Erfinders der Pringles-Dose beigesetzt?|In einer Pringles-Dose|In einer Keksform|In seinem Golfbag|In einer Sanduhr
+Welche Farbe hat die Haut eines Eisbären?|Schwarz|Rosa|Blau|Gelb
+Welche Farbe hatten Karotten meist, bevor die orangen gezüchtet wurden?|Violett oder weiß|Knallrot|Dunkelblau|Grün gestreift
+Welche Form haben die Pupillen von Ziegen?|Rechteckig|Sternförmig|Dreieckig|Herzförmig
+Welches Land hat mehr Pyramiden als Ägypten?|Der Sudan|Peru|China|Griechenland
+Was ist an der Nationalflagge von Nepal besonders?|Sie ist nicht rechteckig|Sie hat zwei verschiedene Seiten in Gold|Sie zeigt einen Yeti|Sie ist durchsichtig umrandet
+Wofür wurde Luftpolsterfolie ursprünglich entwickelt?|Als Tapete|Als Schwimmhilfe|Als Babybett|Als Dämmung für U-Boote
+Wofür war die Knetmasse Play-Doh ursprünglich gedacht?|Zum Tapetenreinigen|Als Zahnabdruck|Zum Fensterabdichten|Als Hundespielzeug
+Was schenken Eselspinguine beim Werben?|Kieselsteine|Fischgräten|Federn|Eiswürfel
+Wie heißt die feste Hülse am Ende eines Schnürsenkels?|Pinke|Schnürzel|Litzenhut|Senkelkappe`);
+const EST=L(`
+Wie viele Tasten hat ein normales Klavier?|88
+Wie hoch ist die Zugspitze in Metern?|2962
+Wie viele Knochen hat ein erwachsener Mensch?|206
+Wie alt wurde Mozart?|35
+Wie weit ist der Mond im Mittel entfernt (km)?|384400
+Wie lang ist ein Marathon in Metern?|42195
+Wie viele Quadrate aller Größen stecken in einem Schachbrett?|204
+Wie viele Staaten hat die EU?|27
+In welchem Jahr fiel die Berliner Mauer?|1989
+Wie hoch ist der Mount Everest in Metern?|8849
+Wie viele chemische Elemente hat das Periodensystem?|118
+Wie viele Minuten hat eine Woche?|10080
+In welchem Jahr sank die Titanic?|1912
+In welchem Jahr wurde das erste iPhone vorgestellt?|2007
+In welchem Jahr fand das erste Oktoberfest statt?|1810
+Wie viele Augen hat ein normaler Würfel insgesamt?|21
+Wie viele farbige Felder sieht man auf einem Zauberwürfel (3x3)?|54
+Wie viele Karten hat ein Skatblatt?|32
+Was ist beim Dart die höchste Punktzahl mit drei Pfeilen?|180
+Wie viele Säulen hat das Brandenburger Tor?|12`);
+const WHO=L(`
+bei einer Zombie-Apokalypse als Erstes draufgehen?
+aus Versehen eine Sekte gründen?
+beim eigenen Geburtstag einschlafen?
+dem Ex um 3 Uhr nachts schreiben?
+einen Lottogewinn in einem Jahr verprassen?
+beim Karaoke das Mikro nicht mehr hergeben?
+einen Streit mit einem Saugroboter anfangen?
+heimlich bei Kinderfilmen weinen?
+um Mitternacht noch Nudeln kochen?
+sich im eigenen Wohnort verlaufen?
+eine Stunde zu spät kommen und „bin gleich da“ schreiben?
+aus Höflichkeit ein furchtbares Essen loben?
+im Urlaub eine streunende Katze adoptieren?
+im Fernsehen aus Versehen berühmt werden?
+als Erstes den Neujahrsvorsatz brechen?
+eine Anleitung erst lesen, wenn alles kaputt ist?
+mit Pflanzen reden?
+sich beim Winken an die falsche Person vertun?`).map(r=>r[0]);
+const SPY=L(`
+Was isst du am liebsten um 3 Uhr nachts?|Was würdest du nie freiwillig essen?
+Nenne ein gutes Geschenk zur Hochzeit.|Nenne ein schlechtes Geschenk zur Hochzeit.
+Wohin würdest du morgen in den Urlaub fliegen?|Wo möchtest du niemals stranden?
+Wie viele Stunden Schlaf brauchst du?|Wie viele Stunden am Tag bist du am Handy?
+Welches Tier wärst du gern?|Welches Tier macht dir Angst?
+Was machst du als Erstes im neuen Jahr?|Was schiebst du seit Monaten auf?
+Was gehört unbedingt auf eine Pizza?|Was gehört auf keinen Fall ins Müsli?
+Nenne einen Film zum Weinen.|Nenne einen Film zum Einschlafen.
+Was nimmst du auf eine einsame Insel mit?|Was liegt nutzlos in deiner Schublade?
+Wie viel würdest du für ein Konzert zahlen?|Wie viel kostet ein gutes Abendessen?`);
+const WORDS=L(`
+Pinguin
+Raclette
+Feuerwerk
+Staubsauger
+Leuchtturm
+Zahnarzt
+Kuh auf Skiern
+Regenschirm
+Giraffe
+Schneemann
+Hochzeit
+Kaktus
+Dinosaurier
+U-Boot
+Vulkan
+Faultier
+Kaffeemaschine
+Einhorn
+Lagerfeuer
+Achterbahn
+Kirchturm
+Brezel
+Astronaut
+Muskelkater
+Stau
+Schornsteinfeger
+Hängematte
+Krokodil
+Kater am Morgen
+Sektkorken`).map(r=>r[0]);
+const WIT=L(`
+Der schlechteste Name für eine Bäckerei
+Deine Ausrede, warum du erst um 3 Uhr heimkommst
+Ein Vorsatz, der garantiert scheitert
+Was dein Kühlschrank über dich sagen würde
+Der Titel deiner Autobiografie
+Ein Satz, den man beim ersten Date nie sagen sollte
+Die nutzloseste Superkraft
+Was eine Katze wirklich denkt
+Ein neues Gesetz, das du morgen einführst
+Der schlimmste Werbespruch für ein Hotel
+Was man nicht in eine Neujahrsrede schreibt
+Ein Parfüm, das niemand kaufen will`).map(r=>r[0]);
+const EITHER=L(`
+Für immer Sommer|Für immer Winter
+Berge|Meer
+Nie wieder Käse|Nie wieder Schokolade
+Gedanken lesen|Unsichtbar sein
+Eine Stunde früher aufstehen|Eine Stunde später ins Bett
+Nur noch kochen|Nur noch putzen
+In die Vergangenheit reisen|In die Zukunft reisen
+Ohne Handy leben|Ohne Auto leben
+Berühmt sein|Reich und unbekannt sein
+Immer zu warm|Immer zu kalt
+Großstadt|Hof auf dem Land
+Alles singen müssen|Alles flüstern müssen`);
+const TRUTH=L(`
+Was war deine peinlichste Ausrede, um abzusagen?
+Welche Angewohnheit von dir sollte niemand sehen?
+Bei welcher Sache tust du nur so, als hättest du Ahnung?
+Welches Geschenk hast du heimlich weiterverschenkt?
+Was war dein schlimmster Modefehler?
+Was war dein seltsamster Traum?
+Wovor hast du völlig unbegründet Angst?
+Welches Lied hörst du heimlich?
+Was war deine dümmste Anschaffung?
+Wann hast du zuletzt so getan, als wärst du nicht da?`).map(r=>r[0]);
+const DARE=L(`
+Verkaufe der Runde 30 Sekunden lang einen Löffel wie im Teleshopping.
+Sprich bis zur nächsten Runde wie ein Nachrichtensprecher.
+Halte eine Neujahrsrede als Bundeskanzler der Snacks.
+Mach dein bestes Tiergeräusch, die Runde muss raten.
+Tanze 20 Sekunden zu einem Lied, das nur du im Kopf hörst.
+Mach jeder Person ein völlig übertriebenes Kompliment.
+Kommentiere die nächste Minute wie ein Sportreporter.
+Spiele pantomimisch, wie du morgens aufstehst.
+Erfinde einen Trinkspruch, der sich reimt.
+Erkläre dein Handy jemandem aus dem Mittelalter.`).map(r=>r[0]);
 
 function host(){
  document.body.classList.add('host');
@@ -228,21 +353,33 @@ function host(){
  }
  const add=(pid,n)=>{by(pid).pts+=n};
 
+ const norm=t=>t.toLowerCase().replace(/^(der|die|das|den|ein|eine|als|in|im) /,'').replace(/[^a-z0-9äöüß]/g,'');
+ const pick=l=>l[Math.floor(Math.random()*l.length)];
  async function liar(){
-  const [q,truth]=draw('lies',LIES),all=ids();
-  const fake=await ask(all,()=>({kind:'text',title:q,sub:'Erfinde eine glaubhafte falsche Antwort.'}),q,v=>text(v)&&v.trim().toLowerCase()!==truth.toLowerCase());
-  const opts=shuffle([{label:truth,by:null},...Object.keys(fake).map(i=>({label:fake[i].trim(),by:i}))]).map((o,v)=>Object.assign(o,{v}));
+  const [q,truth,...house]=draw('lies',LIES),all=ids();
+  const near=t=>{const a=norm(t),b=norm(truth);return a===b||(a.length>3&&(b.includes(a)||a.includes(b)))};
+  const fake={};let open=all,hint='Erfinde eine glaubhafte falsche Antwort.';
+  for(let n=0;n<3&&open.length;n++){
+   const got=await ask(open,()=>({kind:'text',title:q,sub:hint}),q,text);
+   open=[];for(const i in got){if(near(got[i]))open.push(i);else fake[i]=got[i].trim()}
+   hint='Zu nah an der Wahrheit! Erfinde etwas anderes.';
+  }
+  let opts=[{label:truth,by:null},...Object.keys(fake).map(i=>({label:fake[i],by:i}))];
+  for(const h of shuffle(house)){if(opts.length>=Math.max(4,all.length+1))break;if(!opts.some(o=>norm(o.label)===norm(h)))opts.push({label:h,by:'haus'})}
+  opts=shuffle(opts).map((o,v)=>Object.assign(o,{v}));
   const picks=await vote(all,i=>choice(q,opts.filter(o=>o.by!==i).map(o=>({label:o.label,v:o.v})),'Was stimmt wirklich?'),q);
   const lines=[],fooled=[];
-  for(const i in picks){const o=opts[picks[i]];if(o.by===null){add(i,2);lines.push(nm(i)+' lag richtig (+2)')}else{add(o.by,1);fooled.push(nm(i));lines.push(nm(i)+' glaubt '+nm(o.by)+': „'+o.label+'“')}}
+  for(const i in picks){const o=opts[picks[i]];
+   if(o.by===null){add(i,2);lines.push(nm(i)+' lag richtig (+2)')}
+   else{fooled.push(nm(i));if(o.by==='haus')lines.push(nm(i)+' glaubt dem Haus: „'+o.label+'“');else{add(o.by,2);lines.push(nm(i)+' glaubt '+nm(o.by)+': „'+o.label+'“')}}}
   await reveal('Wahr ist: '+truth,lines,fooled.length?fooled.join(', ')+': je 1 Schluck':'');
  }
  async function estimate(){
-  const [q,sol]=draw('est',EST);
+  const [q,raw]=draw('est',EST),sol=Number(raw),year=/Jahr/.test(q),fmt=v=>year?String(v):v.toLocaleString('de-DE');
   const g=await ask(ids(),()=>({kind:'num',title:q,sub:'Geheim schätzen'}),q,v=>typeof v==='number'&&isFinite(v));
   const k=Object.keys(g),d=k.map(i=>Math.abs(g[i]-sol)),min=Math.min(...d),max=Math.max(...d);
   k.forEach((i,x)=>{if(d[x]===min)add(i,2)});
-  await reveal('Richtig: '+sol,[q,...k.map((i,x)=>nm(i)+': '+g[i].toLocaleString('de-DE')+(d[x]===min?' ⭐':''))],max>min?k.filter((i,x)=>d[x]===max).map(nm).join(', ')+': 2 Schlücke':'');
+  await reveal('Richtig: '+fmt(sol),[q,...k.map((i,x)=>nm(i)+': '+fmt(g[i])+(d[x]===min?' ⭐':''))],max>min?k.filter((i,x)=>d[x]===max).map(nm).join(', ')+': 2 Schlücke':'');
  }
  async function who(){
   const q='Wer würde eher '+draw('who',WHO),all=ids();
@@ -252,45 +389,77 @@ function host(){
   await reveal(win.map(nm).join(' & ')||'Niemand',[q,...all.map((i,x)=>nm(i)+': '+n[x]+' Stimmen')],win.length?win.map(nm).join(', ')+': 2 Schlücke':'');
  }
  async function spy(){
-  const all=ids();if(all.length<3)return reveal('Zu wenige',['Für Verräter braucht ihr 3 Leute.'],'');
-  const [main,odd]=draw('spy',SPY),bad=draw('spyP'+all.length,all);
-  const s=all.includes(bad)?bad:all[0];
+  const all=ids();if(all.length<3)return;
+  const [main,odd]=draw('spy',SPY),s=pick(all);
   const a=await ask(all,i=>({kind:'text',title:i===s?odd:main,sub:'Kurz antworten. Eine Person hat eine andere Frage.'}),'Verräter: beantwortet eure Frage',text);
-  const lines=Object.keys(a).map(i=>nm(i)+': '+a[i]);
   info('Diskutiert!','Wer hatte eine andere Frage?');
-  await next(el('h2','Die Frage war: '+main),el('p','Diskutiert, dann wird abgestimmt.','mut'),card(...lines.map(t=>el('p',t))));
+  await next(el('h2','Die Frage war: '+main),el('p','Diskutiert, dann wird abgestimmt.','mut'),card(...Object.keys(a).map(i=>el('p',nm(i)+': '+a[i]))));
   const v=await vote(all,i=>choice('Wer ist der Verräter?',all.filter(x=>x!==i).map(x=>({label:nm(x),v:x}))),'Abstimmung');
-  const votes=Object.values(v),hits=votes.filter(x=>x===s).length,caught=hits*2>votes.length;
+  const votes=Object.values(v),caught=votes.filter(x=>x===s).length*2>votes.length;
   if(caught){for(const i in v)if(v[i]===s)add(i,2)}else add(s,3);
   await reveal((caught?'Erwischt: ':'Entkommen: ')+nm(s),['Die andere Frage: '+odd],caught?nm(s)+': 3 Schlücke':'Alle außer '+nm(s)+': 1 Schluck');
+ }
+ async function wit(){
+  const all=ids(),q=draw('wit',WIT);
+  const a=await ask(all,()=>({kind:'text',title:q,sub:'Die lustigste Antwort gewinnt.'}),q,text);
+  let k=shuffle(Object.keys(a));if(!k.length)return;
+  let n;
+  if(all.length<3){
+   /* zu zweit: keine Wahl zu treffen, also laut vorlesen und gemeinsam küren */
+   info('Vorlesen!','Wer war lustiger?');
+   const win=await new Promise(res=>show(el('h2',q),...k.map(i=>btn('„'+a[i]+'“',()=>res(i),'')),el('p','Einigt euch und tippt die bessere an.','mut'),btn('Unentschieden',()=>res(null))));
+   if(win)add(win,2);
+   return reveal(win?'Punkt für '+nm(win):'Unentschieden',k.map(i=>nm(i)+': '+a[i]),win?k.filter(i=>i!==win).map(nm).join(', ')+': 2 Schlücke':'Alle: 1 Schluck');
+  }
+  const v=await vote(all,i=>choice(q,k.filter(p=>p!==i).map(p=>({label:a[p],v:p})),'Was ist am lustigsten?'),q);
+  n=k.map(i=>Object.values(v).filter(x=>x===i).length);k.forEach((i,x)=>add(i,n[x]));
+  await reveal('Die Jury hat entschieden',k.map((i,x)=>nm(i)+' ('+n[x]+'): '+a[i]),k.filter((i,x)=>n[x]===Math.min(...n)).map(nm).join(', ')+': 2 Schlücke');
+ }
+ async function either(){
+  const all=ids(),s=pick(all),others=all.filter(i=>i!==s),[x,y]=draw('either',EITHER);
+  const q=nm(s)+': '+x+' oder '+y+'?',opts=[{label:x,v:0},{label:y,v:1}];
+  const v=await vote(all,i=>choice(i===s?x+' oder '+y+'?':q,opts,i===s?'Wähle ehrlich. Die anderen raten.':'Was wählt '+nm(s)+'?'),q);
+  if(!(s in v))return;
+  const right=others.filter(i=>v[i]===v[s]),wrong=others.filter(i=>i in v&&v[i]!==v[s]);
+  right.forEach(i=>add(i,2));if(wrong.length)add(s,wrong.length);
+  await reveal(nm(s)+' wählt: '+[x,y][v[s]],[right.length?'Richtig geraten: '+right.map(nm).join(', '):'Niemand hat richtig geraten.'],wrong.length?wrong.map(nm).join(', ')+': 2 Schlücke':nm(s)+': 2 Schlücke');
+ }
+ async function paint(){
+  const all=ids(),word={};all.forEach(i=>word[i]=draw('words',WORDS));
+  const a=await ask(all,i=>({kind:'draw',title:'Zeichne: '+word[i],sub:'Geheim! Keine Buchstaben.'}),'Alle zeichnen',isArt);
+  for(const s of shuffle(Object.keys(a))){
+   const others=ids().filter(i=>i!==s);if(!others.length)continue;
+   const opts=shuffle([word[s],...shuffle(WORDS.filter(w=>w!==word[s])).slice(0,3)]).map(w=>({label:w,v:w}));
+   const img=el('img',null,'art');img.src=a[s];img.style.maxWidth='50vh';img.style.margin='auto';
+   const v=await new Promise(res=>{const p=vote(others,()=>choice('Was hat '+nm(s)+' gezeichnet?',opts,'Schau aufs Tablet'),'Ratet!');app.prepend(img);
+    /* Bild bleibt stehen, auch wenn die Anzeige neu gezeichnet wird */
+    const mo=new MutationObserver(()=>{if(app.firstChild!==img){mo.disconnect();app.prepend(img);mo.observe(app,{childList:true})}});mo.observe(app,{childList:true});
+    p.then(r=>{mo.disconnect();res(r)})});
+   const right=others.filter(i=>v[i]===word[s]);right.forEach(i=>{add(i,2);add(s,1)});
+   await reveal('Es war: '+word[s],[right.length?'Erraten von '+right.map(nm).join(', '):'Niemand hat es erkannt.'],right.length?'':nm(s)+': 2 Schlücke',img);
+  }
+ }
+ async function react(){
+  const all=ids(),delay=2500+Math.floor(Math.random()*4000);
+  const t=await ask(all,()=>({kind:'react',title:'Reaktion!',sub:'Tippe erst, wenn es grün wird.',delay}),'Gleich wird es grün …',v=>typeof v==='number');
+  const k=Object.keys(t).sort((a,b)=>t[a]-t[b]),ok=k.filter(i=>t[i]<9999);
+  if(ok[0])add(ok[0],3);if(ok[1])add(ok[1],1);
+  const early=k.filter(i=>t[i]>=9999),slow=early.length?early:k.slice(-1);
+  await reveal('Blitzmerker',k.map((i,x)=>(x+1)+'. '+nm(i)+': '+(t[i]<9999?t[i]+' ms':'zu früh!')),slow.map(nm).join(', ')+': 2 Schlücke');
  }
  async function race(){
   const all=ids(),order=[],goal=40;
   await new Promise(res=>{
    let tm;const done=()=>{clearTimeout(tm);pending=null;res()};
-   const paint=()=>show(el('h2','Schüttelrennen!'),card(...all.map(i=>el('p',(order.includes(i)?'🏁 '+(order.indexOf(i)+1)+'. ':'🏃 ')+nm(i)))),btn('Rennen beenden',done));
+   const paintList=()=>show(el('h2','Schüttelrennen!'),card(...all.map(i=>el('p',(order.includes(i)?'🏁 '+(order.indexOf(i)+1)+'. ':'🏃 ')+nm(i)))),btn('Rennen beenden',done));
    const want={};
-   pending={take(pid,id,v){if(want[pid]!==id||v!==true||order.includes(pid))return;order.push(pid);if(order.length===all.length)done();else paint()}};
+   pending={take(pid,id,v){if(want[pid]!==id||v!==true||order.includes(pid))return;order.push(pid);if(order.length===all.length)done();else paintList()}};
    all.forEach(i=>{want[i]=++seq;send(i,{t:'ui',id:seq,kind:'race',goal,title:'Los!',sub:'Handy gut festhalten.'})});
-   paint();tm=setTimeout(done,45000);
+   paintList();tm=setTimeout(done,45000);
   });
   if(order[0])add(order[0],3);if(order[1])add(order[1],1);
   const losers=all.filter(i=>!order.includes(i));const last=losers.length?losers:order.slice(-1);
   await reveal('Zieleinlauf',order.map((i,x)=>(x+1)+'. '+nm(i)),last.map(nm).join(', ')+': 2 Schlücke');
- }
- async function paint(){
-  const all=ids(),task=draw('paint',PAINT);
-  const a=await ask(all,()=>({kind:'draw',title:task,sub:'Zeichne mit dem Finger'}),'Zeichnet: '+task,isArt);
-  const k=shuffle(Object.keys(a));
-  if(k.length<2)return reveal('Zu wenig Kunst',['Es kam fast nichts an.'],'');
-  const gal=el('div',null,'gal');
-  k.forEach((i,x)=>{const img=el('img',null,'art');img.src=a[i];gal.append(card(img,el('b','Bild '+(x+1))))});
-  info('Abstimmen','Gleich geht es los.');
-  await next(el('h2','Die Galerie: '+task),gal);
-  const v=await vote(all,i=>choice('Bestes Bild?',k.map((p,x)=>({label:'Bild '+(x+1),v:p})).filter(o=>o.v!==i)),'Abstimmung');
-  const n=k.map(i=>Object.values(v).filter(x=>x===i).length);
-  k.forEach((i,x)=>add(i,n[x]));
-  await reveal('Ergebnis',k.map((i,x)=>'Bild '+(x+1)+' von '+nm(i)+': '+n[x]+' Stimmen'),k.filter((i,x)=>n[x]===Math.min(...n)).map(nm).join(', ')+': 2 Schlücke');
  }
  async function chair(){
   const all=ids(),p=draw('chair',all),s=all.includes(p)?p:all[0],others=all.filter(i=>i!==s);
@@ -298,46 +467,77 @@ function host(){
   const k=await vote([s],()=>choice('Wahrheit oder Pflicht?',[{label:'Wahrheit',v:'w'},{label:'Pflicht',v:'p'}]),nm(s)+' sitzt auf dem heißen Stuhl');
   const truth=k[s]!=='p',label=truth?'Wahrheit':'Pflicht';
   const own=await ask(others,()=>({kind:'text',title:label+' für '+nm(s),sub:'Denk dir etwas aus. Fair bleiben!'}),'Die anderen erfinden eine Aufgabe',text);
-  const pool=Object.values(own);pool.push(truth?draw('truth',TRUTH):draw('dare',DARE));
-  const task=pool[Math.floor(Math.random()*pool.length)];
+  const task=pick([...Object.values(own),truth?draw('truth',TRUTH):draw('dare',DARE)]);
   info(label,task);
   await next(el('h2',nm(s)+': '+label),card(el('p',task)),el('p','Passen ist erlaubt. Weiter führt zur Bewertung.','mut'));
   const v=await vote(others,()=>choice('Wie war '+nm(s)+'?',[{label:'Stark',v:2},{label:'Geht so',v:1},{label:'Gepasst',v:0}]),'Bewertet am Handy');
   const sum=Object.values(v).reduce((x,y)=>x+y,0);add(s,sum);
   await reveal(nm(s)+': +'+sum+' Punkte',[task],sum>=others.length?nm(s)+' verteilt 3 Schlücke':nm(s)+': 2 Schlücke');
  }
- const GAMES=[['Lügenbaron',liar],['Schätz mal',estimate],['Kritzelei',paint],['Verräter',spy],['Schüttelrennen',race],['Wer würde eher',who],['Heißer Stuhl',chair]];
- const RULES={
-  'Lügenbaron':'Erfinde eine falsche Antwort, die echt klingt. Dann suchen alle die Wahrheit. Richtig: 2 Punkte, jeder Reingelegte: 1 Punkt für dich.',
-  'Schätz mal':'Alle schätzen geheim eine Zahl. Wer am nächsten dran ist, bekommt 2 Punkte.',
-  'Kritzelei':'Zeichne den Begriff mit dem Finger. Danach stimmen alle über das beste Bild ab. Jede Stimme ist 1 Punkt.',
-  'Verräter':'Alle beantworten eine Frage, nur eine Person hat heimlich eine andere. Diskutiert und findet sie.',
-  'Schüttelrennen':'Schüttle oder tippe, so schnell du kannst. Erster: 3 Punkte, Zweiter: 1. Handy gut festhalten!',
-  'Wer würde eher':'Stimmt geheim ab, auf wen es am ehesten zutrifft. Wer mit der Mehrheit liegt, bekommt 1 Punkt.',
-  'Heißer Stuhl':'Eine Person wählt Wahrheit oder Pflicht, die anderen erfinden die Aufgabe und bewerten. Passen ist erlaubt.'};
- const seen=new Set();let explain=true;
- async function intro(name){
-  if(!explain||seen.has(name))return;seen.add(name);
+ /* Name, Funktion, Mindestspielerzahl, Erklärung */
+ const GAMES=[
+  ['Lügenbaron',liar,2,'Erfinde eine falsche Antwort, die echt klingt. Dann sucht jeder die Wahrheit. Richtig: 2 Punkte, jeder Reingelegte: 2 Punkte für dich. Das Haus lügt mit.'],
+  ['Schätz mal',estimate,2,'Alle schätzen geheim eine Zahl. Wer am nächsten dran ist, bekommt 2 Punkte.'],
+  ['Kritzelei',paint,2,'Jeder zeichnet geheim einen Begriff. Die anderen raten aus vier Möglichkeiten. Treffer: 2 Punkte, 1 für den Zeichner.'],
+  ['Schlagfertig',wit,2,'Alle antworten auf dieselbe Vorlage. Hier gibt es keine Wahrheit: Die lustigste Antwort gewinnt.'],
+  ['Entweder oder',either,2,'Eine Person wählt heimlich, die anderen raten ihre Wahl.'],
+  ['Blitzreaktion',react,2,'Warte auf Grün und tippe so schnell wie möglich. Zu früh zählt nicht.'],
+  ['Schüttelrennen',race,2,'Schüttle oder tippe, so schnell du kannst. Handy gut festhalten!'],
+  ['Heißer Stuhl',chair,2,'Eine Person wählt Wahrheit oder Pflicht, die anderen erfinden die Aufgabe und bewerten.'],
+  ['Wer würde eher',who,3,'Stimmt geheim ab, auf wen es am ehesten zutrifft. Wer mit der Mehrheit liegt, bekommt 1 Punkt.'],
+  ['Verräter',spy,3,'Alle beantworten eine Frage, nur eine Person hat heimlich eine andere. Findet sie!']];
+ const seen=new Set();let explain=true,bag=[],recent=[],count=0;
+ async function intro(g){
+  if(!explain||seen.has(g[0]))return;seen.add(g[0]);
   await new Promise(res=>{
    const all=ids(),got=new Set(),want={};
    const done=()=>{pending=null;res()};
-   const paint=()=>show(el('h1',name),card(el('p',RULES[name])),card(...all.map(i=>el('p',(got.has(i)?'✅ ':'⏳ ')+nm(i)))),btn('Direkt starten',done,'go'));
-   pending={take(pid,id){if(want[pid]!==id)return;got.add(pid);if(all.every(i=>got.has(i)))done();else paint()}};
-   all.forEach(i=>{want[i]=++seq;send(i,{t:'ui',id:seq,kind:'choice',title:name,sub:RULES[name],options:[{label:'Alles klar',v:1}]})});
-   paint();
+   const paintList=()=>show(el('h1',g[0]),card(el('p',g[3])),card(...all.map(i=>el('p',(got.has(i)?'✅ ':'⏳ ')+nm(i)))),btn('Direkt starten',done,'go'));
+   pending={take(pid,id){if(want[pid]!==id)return;got.add(pid);if(all.every(i=>got.has(i)))done();else paintList()}};
+   all.forEach(i=>{want[i]=++seq;send(i,{t:'ui',id:seq,kind:'choice',title:g[0],sub:g[3],options:[{label:'Alles klar',v:1}]})});
+   paintList();
   });
  }
  const scores=()=>card(...P.slice().sort((a,b)=>b.pts-a.pts).map(p=>{const r=el('div',null,'score');r.append(el('span',p.name),el('b',p.pts+' P'));return r}));
- async function run(fn){
-  if(ids().length<2){menu('Mindestens 2 Handys müssen verbunden sein.');return}
-  await intro(GAMES.find(g=>g[1]===fn)[0]);await fn();menu();
+ const fits=()=>GAMES.filter(g=>ids().length>=g[2]);
+ /* Beutel: jedes Spiel kommt einmal dran, bevor sich etwas wiederholt */
+ function offer(n){
+  const ok=fits();bag=bag.filter(g=>ok.includes(g));
+  if(bag.length<n)bag=bag.concat(shuffle(ok.filter(g=>!bag.includes(g))));
+  const fresh=bag.filter(g=>!recent.includes(g));
+  return (fresh.length>=n?fresh:bag).slice(0,n);
  }
- async function evening(){for(const [name,fn] of GAMES){if(ids().length<2)break;await intro(name);await fn();await next(el('h2','Zwischenstand'),scores())}
+ async function play(g){
+  if(ids().length<g[2])return;
+  bag=bag.filter(x=>x!==g);recent=[...recent,g].slice(-2);count++;
+  await intro(g);await g[1]();
+ }
+ async function run(g){if(ids().length<2)return menu('Mindestens 2 Handys müssen verbunden sein.');await play(g);menu()}
+ async function evening(choose){
+  while(ids().length>=2){
+   const two=offer(choose?2:1);
+   info('Gleich geht es weiter','Schau aufs Tablet.');
+   const g=await new Promise(res=>show(el('p','Runde '+(count+1),'mut'),el('h2',choose?'Was kommt als Nächstes?':'Als Nächstes: '+two[0][0]),
+    ...(choose?two.map(x=>btn(x[0],()=>res(x),'go')):[btn('Start',()=>res(two[0]),'go')]),scores(),
+    btn('Siegerehrung',()=>res('end')),btn('Zum Menü',()=>res(null))));
+   if(g===null)return menu();
+   if(g==='end')return finale();
+   await play(g);
+  }
+  menu('Mindestens 2 Handys müssen verbunden sein.');
+ }
+ async function finale(){
   const top=Math.max(...P.map(p=>p.pts)),win=P.filter(p=>p.pts===top).map(p=>p.name).join(' & ');
-  info('Gewonnen hat '+win,'Guten Rutsch!');await next(el('h1','🏆 '+win),scores());menu()}
+  info('Gewonnen hat '+win,'Guten Rutsch!');await next(el('h1','🏆 '+win),scores());
+  P.forEach(p=>p.pts=0);count=0;menu();
+ }
  function menu(msg){
   info('Gleich geht es weiter','Schau aufs Tablet.');
-  show(el('h2','Was spielen wir?'),msg?el('p',msg):null,btn('Ganzer Abend: alle Spiele',evening,'go'),card(...GAMES.map(([n,f])=>btn(n,()=>run(f)))),scores(),btn(explain?'Erklärungen: an':'Erklärungen: aus',()=>{explain=!explain;menu()}),el('p','Raum '+room,'mut'),btn('Beitritts-Code zeigen',()=>{started=false;lobby()}));
+  const n=ids().length;
+  show(el('h2','Wie wollt ihr spielen?'),msg?el('p',msg):null,
+   btn('Endlos: zwei zur Wahl',()=>evening(true),'go'),btn('Endlos: Zufall',()=>evening(false),'go'),
+   el('p','Oder ein einzelnes Spiel:','mut'),card(...GAMES.map(g=>btn(g[0]+(n<g[2]?' (ab '+g[2]+')':''),()=>n<g[2]?menu(g[0]+' geht ab '+g[2]+' Personen.'):run(g)))),
+   scores(),btn(explain?'Erklärungen: an':'Erklärungen: aus',()=>{explain=!explain;menu()}),el('p','Raum '+room,'mut'),btn('Beitritts-Code zeigen',()=>{started=false;lobby()}));
  }
  function lobby(){
   const url=location.origin+location.pathname+'?r='+room+'&k='+KEY;
