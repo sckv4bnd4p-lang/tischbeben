@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tischbeben</title>
+<style>
+:root{--bg:oklch(19% .03 285);--card:oklch(26% .04 285);--fg:oklch(96% .01 90);--mut:oklch(76% .03 285);--a:oklch(80% .16 75);--b:oklch(70% .18 350);--line:color-mix(in oklch,var(--fg) 14%,transparent)}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--fg);font:18px/1.45 system-ui,sans-serif;padding:20px 16px 40px}
+main{max-width:460px;margin:0 auto;display:grid;gap:12px}
+body.host main{max-width:760px;text-align:center}
+h1{font-size:2.6rem;line-height:1.05}h2{font-size:1.6rem;line-height:1.2}
+.mut{color:var(--mut);font-size:.95rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:8px;display:grid;gap:8px}
+.card p{padding:8px}
+button,input{font:inherit;color:var(--fg);width:100%;padding:15px;border-radius:14px;border:1px solid var(--line);background:color-mix(in oklch,var(--fg) 8%,transparent)}
+button{font-weight:650;touch-action:manipulation}
+button.go{background:linear-gradient(100deg,var(--a),var(--b));color:#181320;border:0}
+button.on{border:2px solid var(--a)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.score{display:flex;justify-content:space-between;padding:6px 12px}
+.qr{background:#fff;border-radius:22px;padding:14px;width:min(300px,70vw);margin:auto}
+.qr svg{display:block;width:100%;height:auto}
+.big{font-size:3rem;font-weight:800;letter-spacing:.15em}
+canvas,img.art{width:100%;aspect-ratio:1;background:#fff;border-radius:18px;touch-action:none}
+.gal{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.tap{height:45vh;font-size:2rem;user-select:none;-webkit-user-select:none}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+"use strict";
+const app=document.getElementById('app'),PRE='tischbeben-';
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+function btn(t,fn,cls){const b=el('button',t,cls);b.onclick=fn;return b}
+function show(...n){app.replaceChildren(...n.filter(Boolean));scrollTo(0,0)}
+function card(...n){const c=el('div',null,'card');c.append(...n.filter(Boolean));return c}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const decks={};
+function draw(k,l){if(!decks[k]||!decks[k].length)decks[k]=shuffle(l);return decks[k].pop()}
+const isArt=s=>typeof s==='string'&&s.startsWith('data:image/')&&s.length<400000;
+const store={get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}};
+
+/* ---------- Handy ---------- */
+function player(room){
+ let pid=store.get('pid');if(!pid){pid=Math.random().toString(36).slice(2,10);store.set('pid',pid)}
+ let name=store.get('name')||'',conn,peer,current=0,shakeFn=null;
+ function ask(){
+  const f=el('input');f.placeholder='Spitzname';f.maxLength=14;f.value=name;
+  show(el('h1','Tischbeben'),el('p','Raum '+room,'mut'),f,btn('Mitspielen',async()=>{
+   name=f.value.trim();if(!name)return;store.set('name',name);
+   try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission()}catch(e){}
+   connect()},'go'));
+ }
+ function lost(msg){show(el('h2',msg),btn('Neu verbinden',connect,'go'))}
+ function connect(){
+  show(el('h2','Verbinde …'),el('p','Dauert es länger, lade die Seite neu.','mut'));
+  if(peer)peer.destroy();
+  peer=new Peer();
+  peer.on('error',()=>lost('Keine Verbindung. Läuft das Tablet, seid ihr im selben WLAN?'));
+  peer.on('open',()=>{const c=peer.connect(PRE+room,{reliable:true});conn=c;
+   c.on('open',()=>c.send({t:'join',pid,name}));
+   c.on('data',m=>{if(m&&m.t==='ui')render(m)});
+   c.on('close',()=>{if(c===conn)lost('Verbindung weg.')});
+  });
+ }
+ function render(m){
+  current=m.id;shakeFn=null;
+  let sent=false;
+  const send=v=>{if(sent||m.id!==current)return;sent=true;conn.send({t:'ans',id:m.id,v});show(el('h2','Ist angekommen.'),el('p','Schau aufs Tablet.','mut'))};
+  const head=[el('p',name,'mut'),el('h2',m.title||''),m.sub?el('p',m.sub,'mut'):null];
+  if(m.kind==='text'||m.kind==='num'){
+   const f=el('input');f.maxLength=80;f.autocomplete='off';if(m.kind==='num')f.inputMode='decimal';
+   show(...head,f,btn('Abschicken',()=>{const v=f.value.trim();if(!v)return;
+    if(m.kind==='num'){const raw=v.replace(/[.\s]/g,'').replace(',','.'),n=Number(raw);if(!raw||!isFinite(n)){f.value='';f.placeholder='Nur Zahlen';return}send(n)}else send(v)},'go'));
+  }else if(m.kind==='choice'){
+   show(...head,card(...m.options.map(o=>btn(o.label,()=>send(o.v)))));
+  }else if(m.kind==='draw'){
+   const c=el('canvas');c.width=c.height=300;const g=c.getContext('2d');let down=false;
+   const clear=()=>{g.fillStyle='#fff';g.fillRect(0,0,300,300)};clear();g.lineWidth=5;g.lineCap='round';g.strokeStyle='#181320';
+   const pos=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*300/r.width,(e.clientY-r.top)*300/r.height]};
+   c.onpointerdown=e=>{down=true;g.beginPath();g.moveTo(...pos(e));c.setPointerCapture(e.pointerId)};
+   c.onpointermove=e=>{if(down){g.lineTo(...pos(e));g.stroke()}};c.onpointerup=()=>down=false;
+   show(...head,c,btn('Neu anfangen',clear),btn('Abschicken',()=>send(c.toDataURL('image/jpeg',.7)),'go'));
+  }else if(m.kind==='race'){
+   let n=0,last=0;const b=el('button','Tippen oder schütteln!','go tap');
+   const hit=()=>{if(sent)return;n++;b.textContent=n+' / '+m.goal;if(n>=m.goal)send(true)};
+   b.onpointerdown=hit;shakeFn=a=>{const now=Date.now();if(a>22&&now-last>180){last=now;hit()}};
+   show(...head,b);
+  }else show(...head);
+ }
+ addEventListener('devicemotion',e=>{const a=e.accelerationIncludingGravity;if(a&&shakeFn)shakeFn(Math.hypot(a.x||0,a.y||0,a.z||0))});
+ ask();
+}
+
+/* ---------- Tablet ---------- */
+const LIES=[
+['Was ist das Nationaltier von Schottland?','Das Einhorn'],
+['Welche Form hat der Kot eines Wombats?','Würfel'],
+['Wie nennt man auf Englisch den Punkt über dem i?','Tittle'],
+['In der Schweiz darf man dieses Haustier nicht allein halten:','Das Meerschweinchen'],
+['Als was wurde Ketchup in den USA der 1830er auch verkauft?','Als Medizin'],
+['Was tun Seeotter manchmal beim Schlafen, um zusammenzubleiben?','Sie halten Händchen'],
+['Worin wurde ein Teil der Asche des Erfinders der Pringles-Dose beigesetzt?','In einer Pringles-Dose'],
+['Welche Farbe hat die Haut eines Eisbären?','Schwarz']];
+const EST=[
+['Wie viele Tasten hat ein normales Klavier?',88],
+['Wie hoch ist die Zugspitze in Metern?',2962],
+['Wie viele Knochen hat ein erwachsener Mensch?',206],
+['Wie alt wurde Mozart?',35],
+['Wie weit ist der Mond im Mittel entfernt (km)?',384400],
+['Wie lang ist ein Marathon in Metern?',42195],
+['Wie viele Quadrate aller Größen stecken in einem Schachbrett?',204],
+['Wie viele Staaten hat die EU?',27]];
+const WHO=['bei einer Zombie-Apokalypse als Erstes draufgehen?','aus Versehen eine Sekte gründen?','beim eigenen Geburtstag einschlafen?','dem Ex um 3 Uhr nachts schreiben?','einen Lottogewinn in einem Jahr verprassen?','beim Karaoke das Mikro nicht mehr hergeben?','einen Streit mit einem Saugroboter anfangen?','heimlich bei Kinderfilmen weinen?','um Mitternacht noch Nudeln kochen?'];
+const SPY=[
+['Was isst du am liebsten um 3 Uhr nachts?','Was würdest du nie freiwillig essen?'],
+['Nenne ein gutes Geschenk zur Hochzeit.','Nenne ein schlechtes Geschenk zur Hochzeit.'],
+['Wohin würdest du morgen in den Urlaub fliegen?','Wo möchtest du niemals stranden?'],
+['Wie viele Stunden Schlaf brauchst du?','Wie viele Stunden am Tag bist du am Handy?'],
+['Welches Tier wärst du gern?','Welches Tier macht dir Angst?'],
+['Was machst du als Erstes im neuen Jahr?','Was schiebst du seit Monaten auf?']];
+const PAINT=['Silvester in der Ferienwohnung','Ein Pinguin beim Vorstellungsgespräch','Der Kater am Neujahrsmorgen','Ein Raclette, das außer Kontrolle gerät','Dein Vorsatz für nächstes Jahr','Eine Kuh auf Skiern'];
+const TRUTH=['Was war deine peinlichste Ausrede, um abzusagen?','Welche Angewohnheit von dir sollte niemand sehen?','Bei welcher Sache tust du nur so, als hättest du Ahnung?','Welches Geschenk hast du heimlich weiterverschenkt?','Was war dein schlimmster Modefehler?'];
+const DARE=['Verkaufe der Runde 30 Sekunden lang einen Löffel wie im Teleshopping.','Sprich bis zur nächsten Runde wie ein Nachrichtensprecher.','Halte eine Neujahrsrede als Bundeskanzler der Snacks.','Mach dein bestes Tiergeräusch, die Runde muss raten.','Tanze 20 Sekunden zu einem Lied, das nur du im Kopf hörst.','Mach jeder Person ein völlig übertriebenes Kompliment.'];
+
+function host(){
+ document.body.classList.add('host');
+ let room=store.get('room');
+ if(!room){room=Array.from({length:5},()=>'BCDFGHJKLMNPQRSTVWXZ'[Math.floor(Math.random()*20)]).join('');store.set('room',room)}
+ const P=[];let drink=false,started=false,seq=0,pending=null,netErr='',open=false;
+ const by=pid=>P.find(p=>p.pid===pid);
+ const nm=pid=>by(pid).name;
+ const ids=()=>P.filter(p=>p.conn&&p.conn.open).map(p=>p.pid);
+ function send(pid,ui){const p=by(pid);if(!p)return;p.ui=ui;if(p.conn&&p.conn.open)p.conn.send(ui)}
+ function info(title,sub,list){(list||P.map(p=>p.pid)).forEach(i=>send(i,{t:'ui',id:++seq,kind:'info',title,sub}))}
+ const peer=new Peer(PRE+room);
+ peer.on('open',()=>{open=true;if(!started)lobby()});
+ peer.on('disconnected',()=>setTimeout(()=>{if(!peer.destroyed)peer.reconnect()},1500));
+ peer.on('error',e=>{if(!open){netErr='Verbindung zum Vermittlungsdienst fehlgeschlagen ('+e.type+'). Seite neu laden.';lobby()}});
+ peer.on('connection',c=>{c.on('data',m=>{
+  if(!m||typeof m!=='object')return;
+  if(m.t==='join'){
+   let p=by(String(m.pid));
+   if(!p){if(P.length>=8)return;let n=String(m.name).slice(0,14)||'Gast';while(P.some(q=>q.name===n))n+=' 2';p={pid:String(m.pid),name:n,pts:0};P.push(p)}
+   p.conn=c;
+   if(p.ui)c.send(p.ui);else c.send({t:'ui',id:0,kind:'info',title:'Du bist dabei!',sub:'Warte, bis es losgeht.'});
+   if(!started)lobby();
+  }else if(m.t==='ans'&&pending){
+   const p=P.find(q=>q.conn===c);if(p)pending.take(p.pid,m.id,m.v);
+  }
+ })});
+ /* fragt Spieler parallel und sammelt Antworten */
+ function ask(list,spec,head,valid){
+  return new Promise(res=>{
+   const got={},want={};
+   const finish=()=>{pending=null;res(got)};
+   const paint=()=>show(el('h2',head),el('p','Antwortet am Handy','mut'),card(...list.map(i=>el('p',(i in got?'✅ ':'⏳ ')+nm(i)))),btn('Ohne die Fehlenden weiter',finish));
+   pending={take(pid,id,v){
+    if(want[pid]!==id||pid in got||(valid&&!valid(v,pid)))return;
+    got[pid]=v;
+    if(list.every(i=>i in got))finish();else paint()}};
+   list.forEach(i=>{const s=spec(i);want[i]=++seq;send(i,Object.assign({t:'ui',id:seq},s))});
+   paint();
+  });
+ }
+ const text=v=>typeof v==='string'&&v.trim().length>0&&v.length<=80;
+ const choice=(title,opts,sub)=>({kind:'choice',title,sub,options:opts});
+ const inOpts=specs=>(v,pid)=>specs[pid].options.some(o=>o.v===v);
+ async function vote(list,make,head){const s={};list.forEach(i=>s[i]=make(i));return ask(list,i=>s[i],head,inOpts(s))}
+ const next=(...nodes)=>new Promise(res=>show(...nodes,btn('Weiter',res,'go')));
+ async function reveal(title,lines,sips,extra){
+  info(title,sips&&drink?'🥤 '+sips:'Schau aufs Tablet.');
+  await next(el('h2',title),extra,card(...lines.map(t=>el('p',t))),sips&&drink?card(el('p','🥤 '+sips)):null);
+ }
+ const add=(pid,n)=>{by(pid).pts+=n};
+
+ async function liar(){
+  const [q,truth]=draw('lies',LIES),all=ids();
+  const fake=await ask(all,()=>({kind:'text',title:q,sub:'Erfinde eine glaubhafte falsche Antwort.'}),q,v=>text(v)&&v.trim().toLowerCase()!==truth.toLowerCase());
+  const opts=shuffle([{label:truth,by:null},...Object.keys(fake).map(i=>({label:fake[i].trim(),by:i}))]).map((o,v)=>Object.assign(o,{v}));
+  const picks=await vote(all,i=>choice(q,opts.filter(o=>o.by!==i).map(o=>({label:o.label,v:o.v})),'Was stimmt wirklich?'),q);
+  const lines=[],fooled=[];
+  for(const i in picks){const o=opts[picks[i]];if(o.by===null){add(i,2);lines.push(nm(i)+' lag richtig (+2)')}else{add(o.by,1);fooled.push(nm(i));lines.push(nm(i)+' glaubt '+nm(o.by)+': „'+o.label+'“')}}
+  await reveal('Wahr ist: '+truth,lines,fooled.length?fooled.join(', ')+': je 1 Schluck':'');
+ }
+ async function estimate(){
+  const [q,sol]=draw('est',EST);
+  const g=await ask(ids(),()=>({kind:'num',title:q,sub:'Geheim schätzen'}),q,v=>typeof v==='number'&&isFinite(v));
+  const k=Object.keys(g),d=k.map(i=>Math.abs(g[i]-sol)),min=Math.min(...d),max=Math.max(...d);
+  k.forEach((i,x)=>{if(d[x]===min)add(i,2)});
+  await reveal('Richtig: '+sol,[q,...k.map((i,x)=>nm(i)+': '+g[i].toLocaleString('de-DE')+(d[x]===min?' ⭐':''))],max>min?k.filter((i,x)=>d[x]===max).map(nm).join(', ')+': 2 Schlücke':'');
+ }
+ async function who(){
+  const q='Wer würde eher '+draw('who',WHO),all=ids();
+  const v=await vote(all,()=>choice(q,all.map(i=>({label:nm(i),v:i}))),q);
+  const n=all.map(i=>Object.values(v).filter(x=>x===i).length),max=Math.max(...n),win=all.filter((i,x)=>max&&n[x]===max);
+  for(const i in v)if(win.includes(v[i]))add(i,1);
+  await reveal(win.map(nm).join(' & ')||'Niemand',[q,...all.map((i,x)=>nm(i)+': '+n[x]+' Stimmen')],win.length?win.map(nm).join(', ')+': 2 Schlücke':'');
+ }
+ async function spy(){
+  const all=ids();if(all.length<3)return reveal('Zu wenige',['Für Verräter braucht ihr 3 Leute.'],'');
+  const [main,odd]=draw('spy',SPY),bad=draw('spyP'+all.length,all);
+  const s=all.includes(bad)?bad:all[0];
+  const a=await ask(all,i=>({kind:'text',title:i===s?odd:main,sub:'Kurz antworten. Eine Person hat eine andere Frage.'}),'Verräter: beantwortet eure Frage',text);
+  const lines=Object.keys(a).map(i=>nm(i)+': '+a[i]);
+  info('Diskutiert!','Wer hatte eine andere Frage?');
+  await next(el('h2','Die Frage war: '+main),el('p','Diskutiert, dann wird abgestimmt.','mut'),card(...lines.map(t=>el('p',t))));
+  const v=await vote(all,i=>choice('Wer ist der Verräter?',all.filter(x=>x!==i).map(x=>({label:nm(x),v:x}))),'Abstimmung');
+  const votes=Object.values(v),hits=votes.filter(x=>x===s).length,caught=hits*2>votes.length;
+  if(caught){for(const i in v)if(v[i]===s)add(i,2)}else add(s,3);
+  await reveal((caught?'Erwischt: ':'Entkommen: ')+nm(s),['Die andere Frage: '+odd],caught?nm(s)+': 3 Schlücke':'Alle außer '+nm(s)+': 1 Schluck');
+ }
+ async function race(){
+  const all=ids(),order=[],goal=40;
+  await new Promise(res=>{
+   let tm;const done=()=>{clearTimeout(tm);pending=null;res()};
+   const paint=()=>show(el('h2','Schüttelrennen!'),card(...all.map(i=>el('p',(order.includes(i)?'🏁 '+(order.indexOf(i)+1)+'. ':'🏃 ')+nm(i)))),btn('Rennen beenden',done));
+   const want={};
+   pending={take(pid,id,v){if(want[pid]!==id||v!==true||order.includes(pid))return;order.push(pid);if(order.length===all.length)done();else paint()}};
+   all.forEach(i=>{want[i]=++seq;send(i,{t:'ui',id:seq,kind:'race',goal,title:'Los!',sub:'Handy gut festhalten.'})});
+   paint();tm=setTimeout(done,45000);
+  });
+  if(order[0])add(order[0],3);if(order[1])add(order[1],1);
+  const losers=all.filter(i=>!order.includes(i));const last=losers.length?losers:order.slice(-1);
+  await reveal('Zieleinlauf',order.map((i,x)=>(x+1)+'. '+nm(i)),last.map(nm).join(', ')+': 2 Schlücke');
+ }
+ async function paint(){
+  const all=ids(),task=draw('paint',PAINT);
+  const a=await ask(all,()=>({kind:'draw',title:task,sub:'Zeichne mit dem Finger'}),'Zeichnet: '+task,isArt);
+  const k=shuffle(Object.keys(a));
+  if(k.length<2)return reveal('Zu wenig Kunst',['Es kam fast nichts an.'],'');
+  const gal=el('div',null,'gal');
+  k.forEach((i,x)=>{const img=el('img',null,'art');img.src=a[i];gal.append(card(img,el('b','Bild '+(x+1))))});
+  info('Abstimmen','Gleich geht es los.');
+  await next(el('h2','Die Galerie: '+task),gal);
+  const v=await vote(all,i=>choice('Bestes Bild?',k.map((p,x)=>({label:'Bild '+(x+1),v:p})).filter(o=>o.v!==i)),'Abstimmung');
+  const n=k.map(i=>Object.values(v).filter(x=>x===i).length);
+  k.forEach((i,x)=>add(i,n[x]));
+  await reveal('Ergebnis',k.map((i,x)=>'Bild '+(x+1)+' von '+nm(i)+': '+n[x]+' Stimmen'),k.filter((i,x)=>n[x]===Math.min(...n)).map(nm).join(', ')+': 2 Schlücke');
+ }
+ async function chair(){
+  const all=ids(),p=draw('chair',all),s=all.includes(p)?p:all[0],others=all.filter(i=>i!==s);
+  info('Auf dem heißen Stuhl: '+nm(s),'Gleich bist du dran.',others);
+  const k=await vote([s],()=>choice('Wahrheit oder Pflicht?',[{label:'Wahrheit',v:'w'},{label:'Pflicht',v:'p'}]),nm(s)+' sitzt auf dem heißen Stuhl');
+  const truth=k[s]!=='p',label=truth?'Wahrheit':'Pflicht';
+  const own=await ask(others,()=>({kind:'text',title:label+' für '+nm(s),sub:'Denk dir etwas aus. Fair bleiben!'}),'Die anderen erfinden eine Aufgabe',text);
+  const pool=Object.values(own);pool.push(truth?draw('truth',TRUTH):draw('dare',DARE));
+  const task=pool[Math.floor(Math.random()*pool.length)];
+  info(label,task);
+  await next(el('h2',nm(s)+': '+label),card(el('p',task)),el('p','Passen ist erlaubt. Weiter führt zur Bewertung.','mut'));
+  const v=await vote(others,()=>choice('Wie war '+nm(s)+'?',[{label:'Stark',v:2},{label:'Geht so',v:1},{label:'Gepasst',v:0}]),'Bewertet am Handy');
+  const sum=Object.values(v).reduce((x,y)=>x+y,0);add(s,sum);
+  await reveal(nm(s)+': +'+sum+' Punkte',[task],sum>=others.length?nm(s)+' verteilt 3 Schlücke':nm(s)+': 2 Schlücke');
+ }
+ const GAMES=[['Lügenbaron',liar],['Schätz mal',estimate],['Kritzelei',paint],['Verräter',spy],['Schüttelrennen',race],['Wer würde eher',who],['Heißer Stuhl',chair]];
+ const RULES={
+  'Lügenbaron':'Erfinde eine falsche Antwort, die echt klingt. Dann suchen alle die Wahrheit. Richtig: 2 Punkte, jeder Reingelegte: 1 Punkt für dich.',
+  'Schätz mal':'Alle schätzen geheim eine Zahl. Wer am nächsten dran ist, bekommt 2 Punkte.',
+  'Kritzelei':'Zeichne den Begriff mit dem Finger. Danach stimmen alle über das beste Bild ab. Jede Stimme ist 1 Punkt.',
+  'Verräter':'Alle beantworten eine Frage, nur eine Person hat heimlich eine andere. Diskutiert und findet sie.',
+  'Schüttelrennen':'Schüttle oder tippe, so schnell du kannst. Erster: 3 Punkte, Zweiter: 1. Handy gut festhalten!',
+  'Wer würde eher':'Stimmt geheim ab, auf wen es am ehesten zutrifft. Wer mit der Mehrheit liegt, bekommt 1 Punkt.',
+  'Heißer Stuhl':'Eine Person wählt Wahrheit oder Pflicht, die anderen erfinden die Aufgabe und bewerten. Passen ist erlaubt.'};
+ const seen=new Set();let explain=true;
+ async function intro(name){
+  if(!explain||seen.has(name))return;seen.add(name);
+  await new Promise(res=>{
+   const all=ids(),got=new Set(),want={};
+   const done=()=>{pending=null;res()};
+   const paint=()=>show(el('h1',name),card(el('p',RULES[name])),card(...all.map(i=>el('p',(got.has(i)?'✅ ':'⏳ ')+nm(i)))),btn('Direkt starten',done,'go'));
+   pending={take(pid,id){if(want[pid]!==id)return;got.add(pid);if(all.every(i=>got.has(i)))done();else paint()}};
+   all.forEach(i=>{want[i]=++seq;send(i,{t:'ui',id:seq,kind:'choice',title:name,sub:RULES[name],options:[{label:'Alles klar',v:1}]})});
+   paint();
+  });
+ }
+ const scores=()=>card(...P.slice().sort((a,b)=>b.pts-a.pts).map(p=>{const r=el('div',null,'score');r.append(el('span',p.name),el('b',p.pts+' P'));return r}));
+ async function run(fn){
+  if(ids().length<2){menu('Mindestens 2 Handys müssen verbunden sein.');return}
+  await intro(GAMES.find(g=>g[1]===fn)[0]);await fn();menu();
+ }
+ async function evening(){for(const [name,fn] of GAMES){if(ids().length<2)break;await intro(name);await fn();await next(el('h2','Zwischenstand'),scores())}
+  const top=Math.max(...P.map(p=>p.pts)),win=P.filter(p=>p.pts===top).map(p=>p.name).join(' & ');
+  info('Gewonnen hat '+win,'Guten Rutsch!');await next(el('h1','🏆 '+win),scores());menu()}
+ function menu(msg){
+  info('Gleich geht es weiter','Schau aufs Tablet.');
+  show(el('h2','Was spielen wir?'),msg?el('p',msg):null,btn('Ganzer Abend: alle Spiele',evening,'go'),card(...GAMES.map(([n,f])=>btn(n,()=>run(f)))),scores(),btn(explain?'Erklärungen: an':'Erklärungen: aus',()=>{explain=!explain;menu()}),el('p','Raum '+room,'mut'),btn('Beitritts-Code zeigen',()=>{started=false;lobby()}));
+ }
+ function lobby(){
+  const url=location.origin+location.pathname+'?r='+room;
+  const q=qrcode(0,'M');q.addData(url);q.make();
+  const box=el('div',null,'qr');box.innerHTML=q.createSvgTag({cellSize:6,margin:0,scalable:true});
+  const mode=el('div',null,'row');
+  mode.append(btn('Punkte',()=>{drink=false;lobby()},drink?'':'on'),btn('Trinken',()=>{drink=true;lobby()},drink?'on':''));
+  show(el('h1','Tischbeben'),netErr?el('p',netErr):el('p','Mit der Handykamera scannen','mut'),box,el('div',room,'big'),
+   card(...(P.length?P.map(p=>el('p',p.name)):[el('p','Noch niemand da')])),mode,
+   drink?el('p','Wasser zählt genauso, Passen ist immer erlaubt.','mut'):null,
+   btn('Los geht’s',()=>{if(ids().length<2)return;started=true;menu()},'go'));
+ }
+ show(el('h2','Starte …'));
+}
+
+const r=new URLSearchParams(location.search).get('r');
+if(typeof Peer==='undefined'||typeof qrcode==='undefined')show(el('h2','Konnte nicht laden. Internet prüfen und neu laden.'));
+else if(r)player(r.toUpperCase().replace(/[^A-Z]/g,'').slice(0,5));
+else host();
+</script>
+</body>
+</html>
