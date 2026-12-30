@@ -32,45 +32,54 @@ canvas,img.art{width:100%;aspect-ratio:1;background:#fff;border-radius:18px;touc
 <main id="app"></main>
 
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 "use strict";
-/* Nachrichten laufen verschlüsselt über einen öffentlichen MQTT-Server */
-const BROKERS=['wss://mqtt.eclipseprojects.io:443/mqtt','wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
-/* Handys nehmen den Server aus dem QR-Code, das Tablet probiert der Reihe nach */
-let BI=(()=>{const b=new URLSearchParams(location.search).get('b');return b!==null&&BROKERS[+b]?+b:null})();
-const FIXED=BI!==null;if(!FIXED)BI=0;
+/* Nachrichten laufen verschlüsselt über den Vermittlungsserver von PeerJS (Port 443), ohne WebRTC */
+const RELAY='wss://0.peerjs.com/peerjs';
 const rnd=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>b.toString(16).padStart(2,'0')).join('');
 const KEY=(()=>{let k=new URLSearchParams(location.search).get('k');try{k=k||sessionStorage.getItem('key')}catch(e){}k=k&&/^[0-9a-f]{32}$/.test(k)?k:rnd(16);try{sessionStorage.setItem('key',k)}catch(e){}return k})();
 const aes=crypto.subtle.importKey('raw',Uint8Array.from(KEY.match(/../g),h=>parseInt(h,16)),'AES-GCM',false,['encrypt','decrypt']);
 async function seal(o){const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await aes,new TextEncoder().encode(JSON.stringify(o))));const out=new Uint8Array(12+c.length);out.set(iv);out.set(c,12);let t='';for(const b of out)t+=String.fromCharCode(b);return btoa(t)}
 async function unseal(t){const u=Uint8Array.from(atob(t),c=>c.charCodeAt(0));return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12)},await aes,u.slice(12))))}
 class Peer{
- constructor(id){this.id=id||'h'+rnd(8);this.h={};this.conns={};this.seen=new Set();this.out=Promise.resolve();this.inq=Promise.resolve();this.up=false;
-  let tries=0;
-  const start=()=>{
-   const cl=this.cl=mqtt.connect(BROKERS[BI],{clientId:'tb'+rnd(8),reconnectPeriod:1500,connectTimeout:7000});
-   cl.on('connect',()=>cl.subscribe('tb26/'+KEY.slice(0,8)+'/'+this.id,{qos:1},err=>{if(err||cl!==this.cl)return;
-    if(!this.up){this.up=true;clearTimeout(this.tm);this.h.open&&this.h.open()}else this.wake()}));
-   cl.on('message',(t,msg)=>{this.inq=this.inq.then(async()=>this.take(await unseal(msg.toString()))).catch(()=>{})});
-   cl.on('error',()=>{});
-   this.tm=setTimeout(()=>{if(this.up||this.destroyed)return;
-    if(!FIXED&&++tries<BROKERS.length){cl.end(true);BI=(BI+1)%BROKERS.length;start()}else this.h.error&&this.h.error({type:'server'})},8000);
-  };
-  start();
-  this.vis=()=>{if(!document.hidden&&this.up)this.wake()};document.addEventListener('visibilitychange',this.vis);
+ constructor(id){this.id=id||'h'+rnd(8);this.h={};this.conns={};this.seen=new Set();this.q={};this.inq=Promise.resolve();this.up=false;
+  /* gleicher Token nach Neuladen, sonst meldet der Server ID-TAKEN */
+  const tk='tok-'+this.id;let t=null;try{t=sessionStorage.getItem(tk)}catch(e){}this.token=t||rnd(8);try{sessionStorage.setItem(tk,this.token)}catch(e){}
+  this.vis=()=>{if(!document.hidden)this.dial()};document.addEventListener('visibilitychange',this.vis);
+  this.hb=setInterval(()=>{if(this.live)this.ws.send('{"type":"HEARTBEAT"}')},5000);
+  this.dial();
  }
- wake(){for(const c of Object.values(this.conns))if(c.mine&&c.open&&c.h.open)c.h.open()}
- post(to,m){m.from=this.id;m.mid=rnd(6);this.out=this.out.then(async()=>this.cl.publish('tb26/'+KEY.slice(0,8)+'/'+to,await seal(m),{qos:1})).catch(()=>{})}
+ dial(){if(this.destroyed)return;clearTimeout(this.re);clearTimeout(this.tm);if(this.ws){this.ws.onopen=this.ws.onmessage=this.ws.onclose=null;this.ws.close()}this.live=false;
+  const ws=this.ws=new WebSocket(RELAY+'?key=peerjs&id='+this.id+'&token='+this.token+'&version=1.5.4');let bad='server';
+  const again=()=>{this.live=false;clearTimeout(this.tm);if(!this.up&&this.h.error)this.h.error({type:bad});clearTimeout(this.re);this.re=setTimeout(()=>this.dial(),1500)};
+  const ready=()=>{if(this.live||ws!==this.ws)return;clearTimeout(this.tm);this.live=true;for(const to in this.q)this.pump(to);
+   if(!this.up){this.up=true;this.h.open&&this.h.open()}else for(const c of Object.values(this.conns))if(c.mine&&c.open&&c.h.open)c.h.open()};
+  this.tm=setTimeout(()=>{ws.onclose=null;ws.close();again()},8000);
+  /* bei Wiederverbindung mit gleichem Token schickt der Server kein OPEN */
+  ws.onopen=()=>{clearTimeout(this.tm);this.tm=setTimeout(ready,1500)};
+  ws.onclose=again;
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
+   if(m.type==='OPEN')ready();else if(m.type==='ID-TAKEN'||m.type==='ERROR'){bad=m.type;clearTimeout(this.tm)}
+   else if(m.type==='CANDIDATE'&&m.payload&&m.payload.x)this.inq=this.inq.then(async()=>this.take(await unseal(m.payload.x))).catch(()=>{})};
+ }
+ async raw(to,m){m.from=this.id;const x=await seal(m);if(this.live)this.ws.send(JSON.stringify({type:'CANDIDATE',dst:to,payload:{x}}))}
+ /* je Empfänger der Reihe nach, bis zur Quittung wiederholt */
+ post(to,m){m.mid=rnd(6);const q=this.q[to]=this.q[to]||{l:[]};q.l.push(m);if(q.l.length===1){q.n=0;this.pump(to)}}
+ pump(to){const q=this.q[to];clearTimeout(q.t);if(this.destroyed||!q.l.length)return;
+  if(this.live&&++q.n>10){q.l=[];for(const c of Object.values(this.conns))if(c.other===to){const pend=c.mine&&!c.open;c.open=false;if(c.mine&&(pend?this.h.error:c.h.close))pend?this.h.error({type:'host'}):c.h.close()}return}
+  this.raw(to,q.l[0]).catch(()=>{});q.t=setTimeout(()=>this.pump(to),2000)}
  mk(other,cid){const me=this,c={h:{},open:false,other,on(n,f){this.h[n]=f},send(d){me.post(other,{k:'data',cid,d})}};this.conns[cid]=c;return c}
- take(m){if(this.seen.has(m.mid))return;this.seen.add(m.mid);let c=this.conns[m.cid];
-  if(m.k==='conn'){const neu=!c;if(neu){c=this.mk(m.from,m.cid);c.open=true;this.h.connection&&this.h.connection(c)}this.post(m.from,{k:'ok',cid:m.cid})}
-  else if(m.k==='ok'&&c&&!c.open){c.open=true;clearInterval(c.iv);c.h.open&&c.h.open()}
-  else if(m.k==='data'&&c&&c.h.data)c.h.data(m.d)}
- connect(to){const cid=rnd(8),c=this.mk(to,cid);c.mine=true;const knock=()=>this.post(to,{k:'conn',cid});knock();let n=0;
-  c.iv=setInterval(()=>{if(++n>6){clearInterval(c.iv);this.h.error&&this.h.error({type:'host'})}else knock()},2000);return c}
+ take(m){
+  if(m.k==='ack'){const q=this.q[m.from];if(q&&q.l[0]&&q.l[0].mid===m.a){q.l.shift();q.n=0;this.pump(m.from)}return}
+  this.raw(m.from,{k:'ack',a:m.mid}).catch(()=>{});
+  if(this.seen.has(m.mid))return;this.seen.add(m.mid);let c=this.conns[m.cid];
+  if(m.k==='conn'){if(!c){c=this.mk(m.from,m.cid);c.open=true;this.h.connection&&this.h.connection(c)}this.post(m.from,{k:'ok',cid:m.cid})}
+  else if(m.k==='ok'&&c&&!c.open){c.open=true;c.h.open&&c.h.open()}
+  else if(m.k==='gone'&&c&&c.mine){c.open=false;this.post(c.other,{k:'conn',cid:m.cid})}
+  else if(m.k==='data'){if(!c)this.post(m.from,{k:'gone',cid:m.cid});else{c.open=true;c.h.data&&c.h.data(m.d)}}}
+ connect(to){const cid=rnd(8),c=this.mk(to,cid);c.mine=true;this.post(to,{k:'conn',cid});return c}
  on(n,f){this.h[n]=f}
- destroy(){this.destroyed=true;clearTimeout(this.tm);for(const c of Object.values(this.conns))clearInterval(c.iv);document.removeEventListener('visibilitychange',this.vis);this.cl.end(true)}
+ destroy(){this.destroyed=true;clearTimeout(this.tm);clearTimeout(this.re);clearInterval(this.hb);for(const q of Object.values(this.q))clearTimeout(q.t);document.removeEventListener('visibilitychange',this.vis);this.ws.onclose=null;this.ws.close()}
  reconnect(){}
 }
 </script>
@@ -86,15 +95,19 @@ const decks={};
 function draw(k,l){if(!decks[k]||!decks[k].length)decks[k]=shuffle(l);return decks[k].pop()}
 const isArt=s=>typeof s==='string'&&s.startsWith('data:image/')&&s.length<400000;
 const store={get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}};
+const keep={get(k){try{return localStorage.getItem('tb-'+k)}catch(e){return null}},set(k,v){try{localStorage.setItem('tb-'+k,v)}catch(e){}}};
+/* Bildschirm wach halten */
+async function awake(){try{await navigator.wakeLock.request('screen')}catch(e){}}
+addEventListener('pointerdown',awake);document.addEventListener('visibilitychange',()=>{if(!document.hidden)awake()});
 
 /* ---------- Handy ---------- */
 function player(room){
- let pid=store.get('pid');if(!pid){pid=Math.random().toString(36).slice(2,10);store.set('pid',pid)}
- let name=store.get('name')||'',conn,peer,current=0,shakeFn=null;
+ let pid=keep.get('pid');if(!pid){pid=Math.random().toString(36).slice(2,10);keep.set('pid',pid)}
+ let name=keep.get('name')||'',conn,peer,current=0,shakeFn=null;
  function ask(){
   const f=el('input');f.placeholder='Spitzname';f.maxLength=14;f.value=name;
   show(el('h1','Tischbeben'),el('p','Raum '+room,'mut'),f,btn('Mitspielen',async()=>{
-   name=f.value.trim();if(!name)return;store.set('name',name);
+   name=f.value.trim();if(!name)return;keep.set('name',name);
    try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission()}catch(e){}
    connect()},'go'));
  }
@@ -181,9 +194,9 @@ function host(){
  function send(pid,ui){const p=by(pid);if(!p)return;p.ui=ui;if(p.conn&&p.conn.open)p.conn.send(ui)}
  function info(title,sub,list){(list||P.map(p=>p.pid)).forEach(i=>send(i,{t:'ui',id:++seq,kind:'info',title,sub}))}
  const peer=new Peer(PRE+room);
- peer.on('open',()=>{open=true;if(!started)lobby()});
+ peer.on('open',()=>{open=true;netErr='';if(!started)lobby()});
  peer.on('disconnected',()=>setTimeout(()=>{if(!peer.destroyed)peer.reconnect()},1500));
- peer.on('error',e=>{if(!open){netErr='Verbindung zum Vermittlungsdienst fehlgeschlagen ('+e.type+'). Seite neu laden.';lobby()}});
+ peer.on('error',e=>{if(!open){netErr='Vermittlungsdienst nicht erreichbar ('+e.type+'). Neuer Versuch läuft …';lobby()}});
  peer.on('connection',c=>{c.on('data',m=>{
   if(!m||typeof m!=='object')return;
   if(m.t==='join'){
@@ -333,7 +346,7 @@ function host(){
   show(el('h2','Was spielen wir?'),msg?el('p',msg):null,btn('Ganzer Abend: alle Spiele',evening,'go'),card(...GAMES.map(([n,f])=>btn(n,()=>run(f)))),scores(),btn(explain?'Erklärungen: an':'Erklärungen: aus',()=>{explain=!explain;menu()}),el('p','Raum '+room,'mut'),btn('Beitritts-Code zeigen',()=>{started=false;lobby()}));
  }
  function lobby(){
-  const url=location.origin+location.pathname+'?r='+room+'&k='+KEY+'&b='+BI;
+  const url=location.origin+location.pathname+'?r='+room+'&k='+KEY;
   const q=qrcode(0,'M');q.addData(url);q.make();
   const box=el('div',null,'qr');box.innerHTML=q.createSvgTag({cellSize:6,margin:0,scalable:true});
   const mode=el('div',null,'row');
@@ -347,7 +360,7 @@ function host(){
 }
 
 const r=new URLSearchParams(location.search).get('r');
-if(typeof mqtt==='undefined'||typeof qrcode==='undefined')show(el('h2','Konnte nicht laden. Internet prüfen und neu laden.'));
+if(typeof qrcode==='undefined')show(el('h2','Konnte nicht laden. Internet prüfen und neu laden.'));
 else if(r)player(r.toUpperCase().replace(/[^A-Z]/g,'').slice(0,5));
 else host();
 </script>
