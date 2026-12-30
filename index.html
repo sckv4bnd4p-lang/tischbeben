@@ -34,52 +34,46 @@ canvas,img.art{width:100%;aspect-ratio:1;background:#fff;border-radius:18px;touc
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>
 "use strict";
-/* Nachrichten laufen verschlüsselt über den Vermittlungsserver von PeerJS (Port 443), ohne WebRTC */
-const RELAY='wss://0.peerjs.com/peerjs';
+/* Nachrichten laufen verschlüsselt über die Firebase Realtime Database */
+const DB='https://tischbeben-default-rtdb.europe-west1.firebasedatabase.app';
 const rnd=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>b.toString(16).padStart(2,'0')).join('');
 const KEY=(()=>{let k=new URLSearchParams(location.search).get('k');try{k=k||sessionStorage.getItem('key')}catch(e){}k=k&&/^[0-9a-f]{32}$/.test(k)?k:rnd(16);try{sessionStorage.setItem('key',k)}catch(e){}return k})();
 const aes=crypto.subtle.importKey('raw',Uint8Array.from(KEY.match(/../g),h=>parseInt(h,16)),'AES-GCM',false,['encrypt','decrypt']);
 async function seal(o){const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await aes,new TextEncoder().encode(JSON.stringify(o))));const out=new Uint8Array(12+c.length);out.set(iv);out.set(c,12);let t='';for(const b of out)t+=String.fromCharCode(b);return btoa(t)}
 async function unseal(t){const u=Uint8Array.from(atob(t),c=>c.charCodeAt(0));return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12)},await aes,u.slice(12))))}
 class Peer{
- constructor(id){this.id=id||'h'+rnd(8);this.h={};this.conns={};this.seen=new Set();this.q={};this.inq=Promise.resolve();this.up=false;
-  /* gleicher Token nach Neuladen, sonst meldet der Server ID-TAKEN */
-  const tk='tok-'+this.id;let t=null;try{t=sessionStorage.getItem(tk)}catch(e){}this.token=t||rnd(8);try{sessionStorage.setItem(tk,this.token)}catch(e){}
-  this.vis=()=>{if(!document.hidden)this.dial()};document.addEventListener('visibilitychange',this.vis);
-  this.hb=setInterval(()=>{if(this.live)this.ws.send('{"type":"HEARTBEAT"}')},5000);
-  this.dial();
+ /* Postfächer in der Firebase Realtime Database: senden = POST, empfangen = Ereignisstrom */
+ constructor(id){this.id=id||'h'+rnd(8);this.h={};this.conns={};this.seen=new Set();this.inq=Promise.resolve();this.out={};this.up=false;
+  this.base=DB+'/tb/'+KEY.slice(0,16)+'/';this.ping=rnd(6);this.listen();
+  this.tm=setTimeout(()=>{if(!this.up&&this.h.error)this.h.error({type:'server'})},12000);
+  this.vis=()=>{if(!document.hidden&&this.up){this.listen();this.wake()}};document.addEventListener('visibilitychange',this.vis);
  }
- dial(){if(this.destroyed)return;clearTimeout(this.re);clearTimeout(this.tm);if(this.ws){this.ws.onopen=this.ws.onmessage=this.ws.onclose=null;this.ws.close()}this.live=false;
-  const ws=this.ws=new WebSocket(RELAY+'?key=peerjs&id='+this.id+'&token='+this.token+'&version=1.5.4');let bad='server';
-  const again=()=>{this.live=false;clearTimeout(this.tm);if(!this.up&&this.h.error)this.h.error({type:bad});clearTimeout(this.re);this.re=setTimeout(()=>this.dial(),1500)};
-  const ready=()=>{if(this.live||ws!==this.ws)return;clearTimeout(this.tm);this.live=true;for(const to in this.q)this.pump(to);
-   if(!this.up){this.up=true;this.h.open&&this.h.open()}else for(const c of Object.values(this.conns))if(c.mine&&c.open&&c.h.open)c.h.open()};
-  this.tm=setTimeout(()=>{ws.onclose=null;ws.close();again()},8000);
-  /* bei Wiederverbindung mit gleichem Token schickt der Server kein OPEN */
-  ws.onopen=()=>{clearTimeout(this.tm);this.tm=setTimeout(ready,1500)};
-  ws.onclose=again;
-  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
-   if(m.type==='OPEN')ready();else if(m.type==='ID-TAKEN'||m.type==='ERROR'){bad=m.type;clearTimeout(this.tm)}
-   else if(m.type==='CANDIDATE'&&m.payload&&m.payload.x)this.inq=this.inq.then(async()=>this.take(await unseal(m.payload.x))).catch(()=>{})};
+ listen(){if(this.es)this.es.close();if(this.destroyed)return;
+  const es=this.es=new EventSource(this.base+this.id+'.json');let first=true;
+  const got=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
+   const all=m.path==='/'?m.data||{}:{[m.path.slice(1)]:m.data};
+   for(const k of Object.keys(all).sort()){const x=all[k];if(typeof x!=='string'||this.seen.has(k))continue;this.seen.add(k);
+    fetch(this.base+this.id+'/'+k+'.json',{method:'DELETE'}).catch(()=>{});
+    this.inq=this.inq.then(async()=>this.take(await unseal(x))).catch(()=>{})}
+   /* Selbsttest: erst bereit, wenn eine eigene Nachricht angekommen ist */
+   if(first){first=false;if(!this.up)this.post(this.id,{k:'ping',p:this.ping})}};
+  es.addEventListener('put',got);es.addEventListener('patch',got);
+  es.onerror=()=>{if(es.readyState===2&&!this.destroyed){clearTimeout(this.re);this.re=setTimeout(()=>this.listen(),2000)}};
  }
- async raw(to,m){m.from=this.id;const x=await seal(m);if(this.live)this.ws.send(JSON.stringify({type:'CANDIDATE',dst:to,payload:{x}}))}
- /* je Empfänger der Reihe nach, bis zur Quittung wiederholt */
- post(to,m){m.mid=rnd(6);const q=this.q[to]=this.q[to]||{l:[]};q.l.push(m);if(q.l.length===1){q.n=0;this.pump(to)}}
- pump(to){const q=this.q[to];clearTimeout(q.t);if(this.destroyed||!q.l.length)return;
-  if(this.live&&++q.n>10){q.l=[];for(const c of Object.values(this.conns))if(c.other===to){const pend=c.mine&&!c.open;c.open=false;if(c.mine&&(pend?this.h.error:c.h.close))pend?this.h.error({type:'host'}):c.h.close()}return}
-  this.raw(to,q.l[0]).catch(()=>{});q.t=setTimeout(()=>this.pump(to),2000)}
+ wake(){for(const c of Object.values(this.conns))if(c.mine&&c.open&&c.h.open)c.h.open()}
+ post(to,m){m.from=this.id;this.out[to]=(this.out[to]||Promise.resolve()).then(async()=>{const body=JSON.stringify(await seal(m));
+  for(let n=0;n<8&&!this.destroyed;n++){try{const r=await fetch(this.base+to+'.json',{method:'POST',body});if(r.ok)return}catch(e){}await new Promise(r=>setTimeout(r,1500))}}).catch(()=>{})}
  mk(other,cid){const me=this,c={h:{},open:false,other,on(n,f){this.h[n]=f},send(d){me.post(other,{k:'data',cid,d})}};this.conns[cid]=c;return c}
- take(m){
-  if(m.k==='ack'){const q=this.q[m.from];if(q&&q.l[0]&&q.l[0].mid===m.a){q.l.shift();q.n=0;this.pump(m.from)}return}
-  this.raw(m.from,{k:'ack',a:m.mid}).catch(()=>{});
-  if(this.seen.has(m.mid))return;this.seen.add(m.mid);let c=this.conns[m.cid];
-  if(m.k==='conn'){if(!c){c=this.mk(m.from,m.cid);c.open=true;this.h.connection&&this.h.connection(c)}this.post(m.from,{k:'ok',cid:m.cid})}
-  else if(m.k==='ok'&&c&&!c.open){c.open=true;c.h.open&&c.h.open()}
+ take(m){let c=this.conns[m.cid];
+  if(m.k==='ping'){if(!this.up&&m.p===this.ping){this.up=true;clearTimeout(this.tm);this.h.open&&this.h.open()}}
+  else if(m.k==='conn'){if(!c){c=this.mk(m.from,m.cid);c.open=true;this.h.connection&&this.h.connection(c)}this.post(m.from,{k:'ok',cid:m.cid})}
+  else if(m.k==='ok'&&c&&!c.open){c.open=true;clearTimeout(c.to);c.h.open&&c.h.open()}
   else if(m.k==='gone'&&c&&c.mine){c.open=false;this.post(c.other,{k:'conn',cid:m.cid})}
   else if(m.k==='data'){if(!c)this.post(m.from,{k:'gone',cid:m.cid});else{c.open=true;c.h.data&&c.h.data(m.d)}}}
- connect(to){const cid=rnd(8),c=this.mk(to,cid);c.mine=true;this.post(to,{k:'conn',cid});return c}
+ connect(to){const cid=rnd(8),c=this.mk(to,cid);c.mine=true;this.post(to,{k:'conn',cid});
+  c.to=setTimeout(()=>{if(!c.open&&this.h.error)this.h.error({type:'host'})},20000);return c}
  on(n,f){this.h[n]=f}
- destroy(){this.destroyed=true;clearTimeout(this.tm);clearTimeout(this.re);clearInterval(this.hb);for(const q of Object.values(this.q))clearTimeout(q.t);document.removeEventListener('visibilitychange',this.vis);this.ws.onclose=null;this.ws.close()}
+ destroy(){this.destroyed=true;clearTimeout(this.tm);clearTimeout(this.re);for(const c of Object.values(this.conns))clearTimeout(c.to);if(this.es)this.es.close();document.removeEventListener('visibilitychange',this.vis)}
  reconnect(){}
 }
 </script>
@@ -116,7 +110,7 @@ function player(room){
   show(el('h2','Verbinde …'),el('p','Dauert es länger, lade die Seite neu.','mut'));
   if(peer)peer.destroy();
   peer=new Peer();
-  peer.on('error',()=>lost('Keine Verbindung. Läuft das Tablet, seid ihr im selben WLAN?'));
+  peer.on('error',()=>lost('Keine Verbindung. Ist das Tablet noch offen?'));
   peer.on('open',()=>{const c=peer.connect(PRE+room,{reliable:true});conn=c;
    c.on('open',()=>c.send({t:'join',pid,name}));
    c.on('data',m=>{if(m&&m.t==='ui')render(m)});
@@ -194,7 +188,7 @@ function host(){
  function send(pid,ui){const p=by(pid);if(!p)return;p.ui=ui;if(p.conn&&p.conn.open)p.conn.send(ui)}
  function info(title,sub,list){(list||P.map(p=>p.pid)).forEach(i=>send(i,{t:'ui',id:++seq,kind:'info',title,sub}))}
  const peer=new Peer(PRE+room);
- peer.on('open',()=>{open=true;netErr='';if(!started)lobby()});
+ peer.on('open',()=>{open=true;netErr='';netErr='';if(!started)lobby()});
  peer.on('disconnected',()=>setTimeout(()=>{if(!peer.destroyed)peer.reconnect()},1500));
  peer.on('error',e=>{if(!open){netErr='Vermittlungsdienst nicht erreichbar ('+e.type+'). Neuer Versuch läuft …';lobby()}});
  peer.on('connection',c=>{c.on('data',m=>{
