@@ -194,6 +194,8 @@ class Peer{
 </script>
 <script>
 "use strict";
+if(!Element.prototype.replaceChildren)Element.prototype.replaceChildren=function(...n){while(this.firstChild)this.removeChild(this.firstChild);this.append(...n)};
+if(!String.prototype.replaceAll)String.prototype.replaceAll=function(a,b){return this.split(a).join(b)};
 const app=document.getElementById('app'),PRE='tischbeben-';
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
 function btn(t,fn,cls){const b=el('button',t,cls);b.onclick=fn;return b}
@@ -209,7 +211,7 @@ function avatar(a,c,cls){const e=el('span',null,'av'+(cls?' '+cls:''));e.style.s
 const modern=!/alt=1/.test(location.search)&&window.CSS&&CSS.supports('color','color-mix(in oklch,red 50%,oklch(50% .1 20))');
 const hue=h=>{h=typeof h==='number'?h:285;const r=document.documentElement.style;r.setProperty('--h',h);if(modern)return;
  const c=(o,s,l)=>'hsl('+((h-25+o+720)%360)+','+s+'%,'+l+'%)';for(const [k,v] of [['bg',c(0,45,11)],['card',c(0,35,20)],['fg','#f5f2ea'],['mut',c(0,18,76)],['a',c(150,85,62)],['b',c(65,80,68)],['line','rgba(255,255,255,.16)']])r.setProperty('--'+k,v)};
-if(!modern){const e=document.createElement('style');e.textContent='body{background:var(--bg)!important}button,input{background:rgba(255,255,255,.09)}button.go{background:linear-gradient(100deg,var(--a),var(--b))}.tile.lie{background:#5e1a22}.tile.true,.zeit .neu{background:#17603a;border-color:#6fe29b}.map,.map.lupe{background:#0c3650}.map .land{fill:#86b787}.map .hit{fill:#ffb52e}.track{background:#2b5a35}.lane{border-color:rgba(255,255,255,.35)}.pl .fillbar{background:var(--c);opacity:.35}.glass{background:rgba(255,255,255,.22)}.glass i{background:linear-gradient(#ffd97a,#f0a030)}.splash,.line::before,.bar i{background:linear-gradient(120deg,var(--a),var(--b))}.step div{background:var(--c)}.zoom button{background:#241f33}';document.head.append(e);hue(285)}
+if(!modern){const e=document.createElement('style');e.textContent='body{background:var(--bg)!important}button,input{background:rgba(255,255,255,.09)}button.go{background:linear-gradient(100deg,var(--a),var(--b))}.tile.lie{background:#5e1a22}.tile.true,.zeit .neu{background:#17603a;border-color:#6fe29b}.map,.map.lupe{background:#0c3650}.map .land{fill:#86b787}.map .hit{fill:#ffb52e}.track{background:#2b5a35}.lane{border-color:rgba(255,255,255,.35)}.pl .fillbar{background:var(--c);opacity:.35}.glass{background:rgba(255,255,255,.22)}.glass i{background:linear-gradient(#ffd97a,#f0a030)}.splash,.line::before,.bar i{background:linear-gradient(120deg,var(--a),var(--b))}.step div{background:var(--c)}.zoom button{background:#241f33}body{background-image:none}.qr{width:38vh}canvas,img.art,.mini,.frame img{height:auto}body.tv main{width:92vw;max-width:1000px}.karte{width:38vh;height:54vh}.bombe{font-size:24vh}.frame{width:46vh}.podium{height:400px}.map,body.host .map{height:56vh}.map.lupe,body.host .map.lupe{height:auto}.map.lupe svg{height:auto}.pl .fillbar{top:0;right:auto;bottom:0;left:0}#fx{top:0;left:0;right:0;bottom:0}.splash{top:0;left:0;right:0;bottom:0}.splash span{font-size:26vh}.splash h1{font-size:10vh}.lane{height:90px}.runner{font-size:3rem}.chips>*,.zeit>*,.avs>*,.podium>*{margin:5px}.who>*+*,.pl>*+*,.chip>*+*,.me>*+*,.drink>*+*{margin-left:10px}.pl>.fillbar+*{margin-left:0}.pl>span:last-child{margin-left:auto}@media (min-width:900px){body.host main{max-width:1120px}body.tv main{max-width:1000px}}';document.head.append(e);hue(285)}
 function draw(k,l){if(!decks[k]||!decks[k].length)decks[k]=shuffle(l);return decks[k].pop()}
 /* Fragenstapel: merkt sich auf diesem Gerät, was schon dran war, auch an späteren Abenden */
 const idOf=o=>{const t=Array.isArray(o)?o[0]:o;let h=7;for(const c of t)h=(h*31+c.codePointAt(0))>>>0;return h.toString(36)};
@@ -2131,7 +2133,12 @@ Nenne etwas, das man beim Dating lügt.
 Nenne einen schlechten Ort für Sex.
 Nenne ein Wort, das man beim Sex sagt.`).map(r=>r[0]),
 words:HOTGROUPS.flat()};
+const isTv=/[?&]tv\b/.test(location.search)||/Tizen|SMART-?TV|SmartTV|Web0S|WebOS\.TV|NetCast|HbbTV|VIDAA|BRAVIA|AFT[A-Z]|Google ?TV|Android ?TV|CrKey|Roku|Viera|AQUOS|Hisense/i.test(navigator.userAgent);
+/* Bildschirmschoner am Fernseher verhindern: Wake Lock, sonst ein winziges stummes Video */
+function stayOn(){awake();setInterval(awake,60000);if(!isTv||navigator.wakeLock)return;
+ try{const c=el('canvas'),g=c.getContext('2d'),v=el('video');c.width=c.height=2;setInterval(()=>{g.fillStyle=Date.now()%2000<1000?'#111':'#121212';g.fillRect(0,0,2,2)},500);v.muted=v.autoplay=v.loop=true;v.setAttribute('playsinline','');v.srcObject=c.captureStream(2);v.style.cssText='position:fixed;right:0;bottom:0;width:2px;height:2px;opacity:.01';document.body.append(v);v.play().catch(()=>{})}catch(e){}}
 function host(){
+ stayOn();
  document.body.classList.add('host');
  let room=store.get('room');
  if(!room){room=Array.from({length:5},()=>'BCDFGHJKLMNPQRSTVWXZ'[Math.floor(Math.random()*20)]).join('');store.set('room',room)}
@@ -2141,7 +2148,7 @@ function host(){
  let bank={};try{bank=JSON.parse(store.get('bank'))||{}}catch(e){}
  const save=()=>{P.forEach(p=>bank[p.pid]=p.pts);store.set('bank',JSON.stringify(bank));store.set('drink',drink?'1':'');store.set('hot',naughty?'1':'');store.set('goal',String(goal));keep.set('tv',tv?'1':'')};
  drink=store.get('drink')==='1';
- let naughty=store.get('hot')==='1',tv=keep.get('tv')==='1',goal=+store.get('goal')||0,boss=store.get('boss');
+ let naughty=store.get('hot')==='1',tv=keep.get('tv')==='1'||keep.get('tv')===null&&isTv,goal=+store.get('goal')||0,boss=store.get('boss');
  const PINS=['#ff6fa3','#ffb52e','#5cc8ff','#c79bff','#ff8a50','#f0ec62','#74f0a8','#e9e6f2'];
  const by=pid=>P.find(p=>p.pid===pid);
  const nm=pid=>by(pid).name;
@@ -2183,7 +2190,7 @@ function host(){
  let shown={},ver=0,wait=0;
  function remote(){
   document.body.classList.toggle('tv',tv);
-  const lead=by(boss),bs=tv?[...app.querySelectorAll('button:not(.later)')]:[];
+  const lead=by(boss),bs=tv?[...app.querySelectorAll('button:not(.later)')].filter(b=>b.textContent!=='Tablet'&&b.textContent!=='Fernseher'):[];
   bs.forEach(b=>{const w=/^(Weiter|Überspringen|Ohne die|Sicher|Trinken: |Siegerehrung|Zum Menü|Rennen beenden|Direkt starten|Karte umdrehen|Beitritts-Code|Erklärungen|Ziel |Los geht|Niemand|Start$)/.test(b.textContent);if(b.classList.contains('weg')!==w)b.classList.toggle('weg',w)});
   const labels=bs.map(b=>[b.textContent,b.classList.contains('go')]),sig=JSON.stringify(labels);
   if(remote.sig!==sig||remote.on!==tv){remote.sig=sig;remote.on=tv;ver++;shown[ver]=bs;delete shown[ver-6]}else shown[ver]=bs;
@@ -2193,7 +2200,7 @@ function host(){
   fit();
  }
  /* passt den Inhalt am Fernseher genau in das Bild, dort kann niemand scrollen */
- function fit(){if(!tv){app.style.transform='';return}const h=app.offsetHeight,w=app.offsetWidth;app.style.transform='translate(-50%,-50%) scale('+Math.min(1.5,(innerHeight-24)/h,(innerWidth-32)/w)+')'}
+ function fit(){if(!tv){app.style.transform='';return}const h=app.offsetHeight,w=app.offsetWidth;app.style.transform='translate(-50%,-50%) scale('+Math.min(1.9,innerHeight*.94/h,innerWidth*.94/w)+')'}
  new MutationObserver(()=>{clearTimeout(wait);wait=setTimeout(remote,120)}).observe(app,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});
  addEventListener('resize',fit);setInterval(()=>{if(tv)remote()},4000);
  /* fragt Spieler parallel und sammelt Antworten */
@@ -2682,8 +2689,8 @@ function host(){
   const hot=sw('Normal','🔞 Ü18',naughty,v=>naughty=v),scr=sw('Tablet','Fernseher',tv,v=>tv=v);
   const two=el('div',null,'split start'),l1=el('div',null,'side'),r1=el('div',null,'side');
   l1.append(...[el('h1','Tischbeben'),netErr?el('p',netErr):el('p','Mit der Handykamera scannen','mut'),box,el('div',room,'big')]);
-  r1.append(...[   P.length?(()=>{const c=chips(P.map(p=>p.pid));P.forEach(p=>c.done(p.pid));return c})():card(el('p','Noch niemand da')),mode,hot,scr,
-   naughty?el('p','Ü18: freche Fragen, nur für Erwachsene. Passen geht immer.','mut'):null,tv?el('p','Fernseher: '+(by(boss)?nm(boss)+' steuert am Handy.':'Wer zuerst beitritt, steuert am Handy.'),'mut'):null,
+  r1.append(...[   P.length?(()=>{const c=chips(P.map(p=>p.pid));P.forEach(p=>c.done(p.pid));return c})():card(el('p','Noch niemand da')),mode,hot,isTv?null:scr,
+   naughty?el('p','Ü18: freche Fragen, nur für Erwachsene. Passen geht immer.','mut'):null,tv?el('p',by(boss)?nm(boss)+' steuert alles am Handy und startet das Spiel.':'Wer zuerst beitritt, steuert alles am Handy.','mut'):null,
    drink?el('p','Wasser zählt genauso, Passen ist immer erlaubt.','mut'):null,
    btn('Los geht’s',()=>{if(ids().length<2)return;started=true;menu()},'go')].filter(Boolean));two.append(l1,r1);show(two);
  }
