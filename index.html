@@ -21,7 +21,7 @@ button:disabled{opacity:.4}
 button.on{border:2px solid var(--a)}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .score{display:flex;justify-content:space-between;padding:6px 12px}
-.qr{background:#fff;border-radius:22px;padding:14px;width:min(300px,70vw,40vh);margin:auto}
+.qr{background:#fff;border-radius:22px;padding:14px;width:40vh;width:min(300px,70vw,40vh);margin:auto}
 .qr svg{display:block;width:100%;height:auto}
 .big{font-size:3rem;font-weight:800;letter-spacing:.15em}
 canvas,img.art{width:100%;aspect-ratio:1;background:#fff;border-radius:18px;touch-action:none}
@@ -33,7 +33,7 @@ body.host main{min-height:calc(100vh - 60px);align-content:center}
 /* Schalter, Punkteziel, Steuerung */
 .ziel{display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1fr;gap:8px;align-items:center;text-align:center}.ziel b{font-size:2rem}.ziel button{padding:12px 2px;font-size:.95rem}
 .steuer{max-width:460px;margin:28px auto 0;display:grid;gap:8px;text-align:center}.steuer:empty{display:none}
-body.tv{overflow:hidden;cursor:none}body.tv main{position:fixed;left:50%;top:50%;width:min(1000px,92vw);min-height:0;max-width:none;transform:translate(-50%,-50%);transform-origin:center}
+body.tv{overflow:hidden;cursor:none}body.tv main{position:fixed;left:50%;top:50%;width:1000px;width:min(1000px,92vw);min-height:0;max-width:none;transform:translate(-50%,-50%);transform-origin:center}
 body.tv .weg{display:none}body.tv .stick{position:static}body.tv .games{grid-template-columns:repeat(5,1fr)}body.tv .ziel{grid-template-columns:1fr}
 body.tv .wall{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 @media (min-width:900px){.split.start{grid-template-columns:1fr 1.2fr}}
@@ -46,12 +46,12 @@ h1,h2,.mut,.card button{overflow-wrap:anywhere}
 .map .grenze{fill:none;stroke:#1d3a2c;stroke-width:1.2px;vector-effect:non-scaling-stroke;opacity:0;transition:opacity .4s}.map.nah .grenze{opacity:.85}
 .map .land-name{fill:#16301f;stroke:oklch(80% .08 145);stroke-width:.18em;paint-order:stroke;font-weight:700;text-anchor:middle;pointer-events:none}
 .map.lupe{position:absolute;left:10px;bottom:10px;width:34%;aspect-ratio:1.25;border-radius:16px;overflow:hidden;border:3px solid #fff;background:oklch(33% .07 235);box-shadow:0 8px 24px rgb(0 0 0/.4)}
-.karte{justify-self:center;width:min(38vh,230px);aspect-ratio:.7;border-radius:18px;background:#fffaf0;color:#1b1722;display:grid;grid-template-rows:auto 1fr auto;padding:12px;font-weight:800;font-size:1.9rem;line-height:1;box-shadow:0 14px 34px rgb(0 0 0/.45)}
+.karte{justify-self:center;width:38vh;width:min(38vh,230px);aspect-ratio:.7;border-radius:18px;background:#fffaf0;color:#1b1722;display:grid;grid-template-rows:auto 1fr auto;padding:12px;font-weight:800;font-size:1.9rem;line-height:1;box-shadow:0 14px 34px rgb(0 0 0/.45)}
 .karte.rot{color:#c3203f}.karte span:first-child{text-align:left}.karte span:last-child{transform:rotate(180deg);text-align:left}.karte i{font-style:normal;font-size:5rem;place-self:center}
 .karte.zu{background:repeating-linear-gradient(45deg,var(--a) 0 12px,var(--b) 12px 24px);border:10px solid #fffaf0}
 .zeit{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}.zeit>div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;width:150px;display:grid;gap:4px;text-align:center;font-size:.9rem;line-height:1.2}
 .zeit b{font-size:1.7rem;line-height:1.1}.zeit .neu{background:oklch(42% .11 150);border-color:oklch(82% .17 150)}
-.bombe{justify-self:center;width:fit-content;font-size:min(30vh,9rem);line-height:1.1;text-align:center;animation:puls var(--t,1s) ease-in-out infinite alternate}
+.bombe{justify-self:center;width:fit-content;font-size:9rem;font-size:min(30vh,9rem);line-height:1.1;text-align:center;animation:puls var(--t,1s) ease-in-out infinite alternate}
 @keyframes puls{from{transform:scale(.9)}to{transform:scale(1.08) rotate(5deg)}}
 .farbwort{font-size:3.4rem;font-weight:900;text-align:center;padding:24px 0;background:#fff;border-radius:22px}
 .farben{display:grid;grid-template-columns:1fr 1fr;gap:10px}.farben button{height:84px}
@@ -70,7 +70,7 @@ h1,h2,.mut,.card button{overflow-wrap:anywhere}
 .chip.done{opacity:1;border-color:var(--a)}.chip.done .av{animation:jump .5s ease-out}
 .pl{display:flex;align-items:center;gap:12px;padding:6px 12px;text-align:left;position:relative;overflow:hidden;border-radius:14px}
 .pl>span:last-child{margin-left:auto;font-weight:700;text-align:right}.pl>*{z-index:1}
-.pl .fillbar{position:absolute;inset:0 auto 0 0;width:0;background:color-mix(in oklch,var(--c) 38%,transparent);transition:width .9s cubic-bezier(.2,.8,.2,1);z-index:0}
+.pl .fillbar{position:absolute;top:0;bottom:0;left:0;width:0;background:color-mix(in oklch,var(--c) 38%,transparent);transition:width .9s cubic-bezier(.2,.8,.2,1);z-index:0}
 .zoo{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.zoo button{padding:8px 0;font-size:1.7rem;line-height:1.2}
 .wait{visibility:hidden}.in{animation:rise .5s cubic-bezier(.2,1.3,.4,1)}.flip{animation:flip .45s ease-out}
 .stick{position:sticky;bottom:12px;z-index:5;background-color:var(--card)}
@@ -88,7 +88,7 @@ h1,h2,.mut,.card button{overflow-wrap:anywhere}
 .needle{position:absolute;left:0;bottom:0;transform:translateX(-50%);display:grid;justify-items:center;transition:left 1.6s cubic-bezier(.3,.1,.2,1);font-weight:800;font-size:1.3rem;white-space:nowrap;z-index:3}
 .needle::before{content:'';width:6px;height:44px;margin-bottom:-2px;border-radius:3px;background:var(--fg)}
 /* Bilderrahmen */
-.frame{justify-self:center;width:min(46vh,82vw);padding:14px;background:linear-gradient(135deg,#d9a441,#8a5a1c 45%,#e8c172);border-radius:6px;box-shadow:0 14px 34px rgb(0 0 0/.45)}
+.frame{justify-self:center;width:46vh;width:min(46vh,82vw);padding:14px;background:linear-gradient(135deg,#d9a441,#8a5a1c 45%,#e8c172);border-radius:6px;box-shadow:0 14px 34px rgb(0 0 0/.45)}
 .frame img{display:block;width:100%;aspect-ratio:1;border:12px solid #fbf7ee;border-radius:2px;background:#fff}
 .wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:22px 18px}.wall .frame{width:100%}
 .wall figure{display:grid;gap:8px;justify-items:center}
@@ -97,13 +97,13 @@ h1,h2,.mut,.card button{overflow-wrap:anywhere}
 .glass{position:relative;flex:none;width:58px;height:78px;overflow:hidden;clip-path:polygon(0 0,100% 0,84% 100%,16% 100%);background:color-mix(in oklch,var(--fg) 22%,transparent)}
 .glass i{position:absolute;left:0;right:0;bottom:0;height:var(--f);background:linear-gradient(oklch(88% .15 85),oklch(74% .17 65));border-top:7px solid #fffaf0;animation:fill 1.5s ease-out}
 /* Podest */
-.podium{display:flex;align-items:flex-end;justify-content:center;gap:10px;height:min(54vh,400px)}
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:10px;height:400px;height:min(54vh,400px)}
 .step{flex:1;max-width:190px;display:grid;justify-items:center;gap:6px;font-weight:700}
 .step div{width:100%;border-radius:18px 18px 0 0;background:linear-gradient(in oklch,var(--c),color-mix(in oklch,var(--c) 45%,#000));color:#181320;font-size:2.4rem;font-weight:800;padding-top:8px;transform-origin:bottom}
 .step.in div{animation:grow .7s cubic-bezier(.2,1.2,.4,1)}.step.in .av{animation:jump .7s .35s ease-out}
-#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:20;background:none;border-radius:0;aspect-ratio:auto}
-.splash{position:fixed;inset:0;z-index:30;pointer-events:none;display:grid;place-content:center;justify-items:center;gap:12px;background:linear-gradient(120deg in oklch,var(--a),var(--b));color:#181320;text-align:center;animation:wipe 1.7s cubic-bezier(.7,0,.2,1) both}
-.splash span{font-size:min(28vh,30vw);line-height:1;animation:jump .8s .25s ease-out both}.splash h1{font-size:min(11vh,12vw)}
+#fx{position:fixed;top:0;right:0;bottom:0;left:0;width:100%;height:100%;pointer-events:none;z-index:20;background:none;border-radius:0;aspect-ratio:auto}
+.splash{position:fixed;top:0;right:0;bottom:0;left:0;z-index:30;pointer-events:none;display:grid;place-content:center;justify-items:center;gap:12px;background:linear-gradient(120deg in oklch,var(--a),var(--b));color:#181320;text-align:center;animation:wipe 1.7s cubic-bezier(.7,0,.2,1) both}
+.splash span{font-size:28vh;font-size:min(28vh,30vw);line-height:1;animation:jump .8s .25s ease-out both}.splash h1{font-size:11vh;font-size:min(11vh,12vw)}
 .pin{animation:drop .55s cubic-bezier(.4,0,.6,1.3)}
 @keyframes nod{to{transform:translateY(-3px) rotate(5deg)}}
 @keyframes jump{0%{transform:none}35%{transform:translateY(-35%) rotate(-10deg) scale(1.15)}70%{transform:rotate(6deg)}100%{transform:none}}
@@ -114,19 +114,19 @@ h1,h2,.mut,.card button{overflow-wrap:anywhere}
 @keyframes wipe{0%{clip-path:circle(0 at 50% 50%)}28%,72%{clip-path:circle(80% at 50% 50%)}100%{clip-path:circle(0 at 50% 50%)}}
 @media (prefers-reduced-motion:reduce){*,*::before{animation-duration:.01s!important;animation-delay:0s!important}}
 /* Weltkarte */
-.map{position:relative;border-radius:22px;overflow:hidden;background:oklch(33% .07 235);border:1px solid var(--line);height:min(58vh,520px)}
-body.host .map{height:min(56vh,620px)}
+.map{position:relative;border-radius:22px;overflow:hidden;background:oklch(33% .07 235);border:1px solid var(--line);height:56vh;height:min(58vh,520px)}
+body.host .map{height:56vh;height:min(56vh,620px)}
 .map svg{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
 .map .land{fill:oklch(72% .09 145)}.map .hit{fill:oklch(82% .17 75)}
 .zoom{position:absolute;right:10px;bottom:10px;display:grid;gap:8px}
 .zoom button{width:52px;height:52px;padding:0;font-size:1.6rem;background:oklch(26% .04 285)}
 /* Rennbahn */
 .track{background:oklch(40% .08 145);border-radius:22px;padding:10px 0;overflow:hidden}
-.lane{position:relative;height:clamp(60px,14vh,100px);border-bottom:2px dashed oklch(96% .01 90 / .35)}
+.lane{position:relative;height:14vh;height:clamp(60px,14vh,100px);border-bottom:2px dashed oklch(96% .01 90 / .35)}
 .lane:last-child{border:0}
 .lane::after{content:'';position:absolute;right:26px;top:0;bottom:0;width:16px;background:repeating-conic-gradient(#fff 0 25%,#181320 0 50%) 0 0/16px 16px}
 .lane b{position:absolute;left:14px;top:4px;font-size:1rem;opacity:.9;z-index:1}
-.runner{position:absolute;z-index:2;bottom:2px;left:8px;transition:left .45s linear;font-size:clamp(2.2rem,8vh,3.6rem);line-height:1}
+.runner{position:absolute;z-index:2;bottom:2px;left:8px;transition:left .45s linear;font-size:8vh;font-size:clamp(2.2rem,8vh,3.6rem);line-height:1}
 .runner i{display:block;font-style:normal;transform:scaleX(-1)}
 .runner.go i{animation:hop .28s ease-in-out infinite alternate}
 @keyframes hop{from{transform:scaleX(-1) rotate(-5deg)}to{transform:scaleX(-1) translateY(-9px) rotate(6deg)}}
